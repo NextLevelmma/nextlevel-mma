@@ -1,0 +1,23 @@
+# Netlify settings for nextlevel-mma.com (static site, no build step)
+[build]
+  publish = "."
+  command = ""
+
+# Keep repo-only files off the public site
+[[redirects]]
+  from = "/apps-script/*"
+  to = "/"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/README.md"
+  to = "/"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/netlify.toml"
+  to = "/"
+  status = 404
+  force = true
