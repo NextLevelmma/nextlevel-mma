@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Next Level MMA | Martial Arts Community Club</title>
+<meta name="description" content="Next Level MMA is a new martial arts community club in Texas. MMA, Brazilian Jiu-Jitsu, Muay Thai, Wrestling and Kids & Teens classes for all levels. Book a trial class.">
+<link rel="canonical" href="https://nextlevel-mma.com/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://nextlevel-mma.com/">
+<meta property="og:title" content="Next Level MMA | Train hard. Rise together.">
+<meta property="og:description" content="A new martial arts community club. Now enrolling founding members.">
+<!-- Add a 1200x630 share image later: <meta property="og:image" content="https://nextlevel-mma.com/og-image.jpg"> -->
+<meta name="theme-color" content="#0F0F0F">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{
+  --bg:#0F0F0F; --surface:#171717; --line:#2A2A2A; --text:#F3F1EC; --muted:#B9B5AC; --dim:#A8A49C;
+  --accent:#FF5A1F; --cream:#F3F1EC; --ink:#0F0F0F;
+  --display:Anton, Impact, "Arial Narrow", sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,sans-serif;font-size:1rem;line-height:1.6}
+a{color:var(--text)} a:hover{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1200px;margin:0 auto;padding-left:1.5rem;padding-right:1.5rem}
+.section{padding-top:6rem;padding-bottom:6rem}
+.eyebrow{margin:0;font-size:.8125rem;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--accent)}
+.h2{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(2.5rem,5vw,4rem);line-height:1;text-transform:uppercase}
+.lead{margin:0;color:var(--muted);font-size:1.125rem}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:52px;padding:1rem 1.75rem;font-weight:700;font-size:1rem;text-decoration:none;border:none;cursor:pointer;font-family:inherit}
+.btn-primary{background:var(--accent);color:var(--ink)} .btn-primary:hover{color:var(--ink);filter:brightness(1.08)}
+.btn-ghost{border:1.5px solid #4A4743;color:var(--text);font-weight:600}
+.grid-auto{display:grid;gap:1.25rem}
+
+/* Nav */
+header{border-bottom:1px solid #262626}
+nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1rem;padding-top:1.25rem;padding-bottom:1.25rem}
+.logo{display:flex;align-items:center;gap:.75rem;text-decoration:none}
+.logo-mark{width:40px;height:40px;display:flex;align-items:center;justify-content:center;background:var(--accent);color:var(--ink);font-family:var(--display);font-size:1.25rem}
+.logo-word{font-family:var(--display);font-size:1.375rem;letter-spacing:.04em}
+.nav-links{display:flex;flex-wrap:wrap;align-items:center;gap:1.75rem;font-size:.9375rem;font-weight:500}
+.nav-links a{text-decoration:none}
+.nav-links .btn{min-height:44px;padding:.75rem 1.25rem}
+.menu-btn{display:none;align-items:center;justify-content:center;width:48px;height:48px;background:none;border:1.5px solid #4A4743;color:var(--text);cursor:pointer;padding:0}
+.mobile-menu{display:none;border-top:1px solid #262626;background:var(--bg)}
+.mobile-menu a{display:flex;align-items:center;min-height:52px;padding:0 1.5rem;border-bottom:1px solid #1E1E1E;text-decoration:none;font-weight:600;font-size:1.0625rem}
+.mobile-menu a.mm-checkin{color:var(--accent)}
+@media (max-width:760px){
+  .nav-links a:not(.btn){display:none}
+  .nav-links{gap:.75rem}
+  .menu-btn{display:inline-flex}
+  .mobile-menu.open{display:block}
+}
+nav{flex-wrap:nowrap}
+.mobile-menu .mm-book{display:none;margin:1rem 1.5rem 1.25rem;justify-content:center;border:none;background:var(--accent);color:var(--ink);font-weight:700}
+@media (max-width:520px){
+  .nav-links .btn{display:none}
+  .mobile-menu .mm-book{display:flex}
+  .logo-word{font-size:1.125rem}
+}
+
+/* Hero */
+.hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:3.5rem;align-items:center;padding-top:5rem;padding-bottom:4.5rem}
+.hero-copy{display:flex;flex-direction:column;gap:1.75rem}
+.hero h1{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(3.5rem,8vw,7.5rem);line-height:.92;letter-spacing:.01em;text-transform:uppercase}
+.hero h1 span{color:var(--accent)}
+.hero .lead{max-width:34rem;font-size:1.1875rem}
+.ctas{display:flex;flex-wrap:wrap;gap:1rem}
+.hero-photo{position:relative;aspect-ratio:4/5;background:repeating-linear-gradient(135deg,#181818 0 14px,#1D1D1D 14px 28px);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;text-align:center;padding:2rem;overflow:hidden}
+.hero-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.hero-photo .ph{font-size:.875rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:#8F8B83}
+.badge{position:absolute;left:-1px;bottom:2rem;background:var(--accent);color:var(--ink);padding:1rem 1.5rem;font-family:var(--display);font-size:1.5rem;letter-spacing:.04em;text-transform:uppercase;line-height:1.1}
+
+/* Tape */
+.tape{background:var(--accent);color:var(--ink);border-top:2px solid var(--ink);border-bottom:2px solid var(--ink)}
+.tape .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:1rem 2rem;padding-top:1rem;padding-bottom:1rem;font-family:var(--display);font-size:1.5rem;letter-spacing:.06em;text-transform:uppercase}
+
+/* Programs */
+.sec-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:1.5rem;margin-bottom:3rem}
+.sec-head > div{display:flex;flex-direction:column;gap:.75rem}
+.sec-head .lead{max-width:26rem;font-size:1rem}
+.programs{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.card{background:var(--surface);border:1px solid var(--line);padding:2rem;display:flex;flex-direction:column;gap:1rem;min-height:15rem}
+.card-top{display:flex;justify-content:space-between;align-items:baseline}
+.num{font-family:var(--display);font-size:2.5rem;line-height:1;color:var(--accent)}
+.tag{font-size:.75rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.card h3{margin:0;font-family:var(--display);font-weight:400;font-size:1.75rem;letter-spacing:.02em;text-transform:uppercase}
+.card p{margin:0;color:var(--muted)}
+
+/* Club */
+.club{background:var(--cream);color:var(--ink)}
+.club .wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:4rem;align-items:start}
+.club .intro{display:flex;flex-direction:column;gap:1.25rem}
+.club .eyebrow{color:#B23A0B}
+.club h2{font-size:clamp(2.75rem,6vw,5rem);line-height:.95}
+.club .intro p{margin:0;font-size:1.125rem;color:#3D3A35;max-width:30rem}
+.pillar{display:grid;grid-template-columns:3.5rem 1fr;gap:1rem;padding:1.75rem 0;border-top:1.5px solid var(--ink)}
+.pillar .n{font-family:var(--display);font-size:1.5rem;line-height:1.2}
+.pillar h3{margin:0 0 .375rem;font-size:1.25rem;font-weight:700}
+.pillar p{margin:0;color:#3D3A35}
+
+/* Steps */
+.steps{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));margin-top:3rem}
+.step{border-top:4px solid var(--accent);padding-top:1.5rem;display:flex;flex-direction:column;gap:.625rem}
+.step .k{font-size:.8125rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.step h3{margin:0;font-family:var(--display);font-weight:400;font-size:2rem;text-transform:uppercase;letter-spacing:.02em}
+.step p{margin:0;color:var(--muted)}
+
+/* Founding */
+.founding{background:var(--accent);color:var(--ink);padding:clamp(2rem,5vw,4rem);display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:2.5rem;align-items:center}
+.founding .eyebrow{color:var(--ink)}
+.founding h2{font-size:clamp(2.5rem,5.5vw,4.5rem);line-height:.95}
+.founding .copy{display:flex;flex-direction:column;gap:1rem}
+.founding .copy p{margin:0;font-size:1.125rem;max-width:30rem}
+.price-box{background:var(--ink);color:var(--text);padding:2rem;display:flex;flex-direction:column;gap:1.25rem}
+.price{display:flex;align-items:baseline;gap:.5rem}
+.price strong{font-family:var(--display);font-weight:400;font-size:3.5rem;line-height:1}
+.price span{color:var(--muted)}
+.perks{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:.75rem}
+.perks li{display:flex;gap:.75rem;align-items:flex-start}
+.perks svg{flex:none;margin-top:2px}
+
+/* FAQ */
+.faq-sec{border-top:1px solid #262626}
+.faq-sec .wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:3rem;align-items:start}
+.faq-sec .intro{display:flex;flex-direction:column;gap:.75rem}
+details{border-bottom:1px solid #2E2E2E}
+summary{list-style:none;cursor:pointer;padding:1.5rem 0;min-height:44px;display:flex;justify-content:space-between;align-items:center;gap:1rem;font-size:1.125rem;font-weight:600}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-family:var(--display);font-size:1.75rem;line-height:1;color:var(--accent);flex:none}
+details[open] summary::after{content:"\2212"}
+details p{margin:0 0 1.5rem;color:var(--muted);max-width:40rem}
+
+/* Join */
+.join{background:var(--surface);border-top:1px solid #262626}
+.join .wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:4rem;align-items:start}
+.join .intro{display:flex;flex-direction:column;gap:1.25rem}
+.join h2{font-size:clamp(2.75rem,6vw,5rem);line-height:.95}
+.join .intro .lead{max-width:28rem}
+.facts{display:flex;flex-direction:column;gap:.5rem;margin-top:1rem;color:#D6D2CA}
+.facts strong{color:var(--text)}
+form{background:var(--bg);border:1px solid var(--line);padding:2.5rem;display:flex;flex-direction:column;gap:1.25rem}
+.field{display:flex;flex-direction:column;gap:.5rem}
+.field label{font-size:.875rem;font-weight:600}
+.row2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:1.25rem}
+input,select{background:var(--surface);border:1px solid #3A3835;color:var(--text);padding:.875rem 1rem;font-size:1rem;min-height:48px;font-family:inherit;width:100%}
+.fine{margin:0;font-size:.8125rem;color:var(--dim)}
+.hidden{position:absolute;left:-9999px}
+
+/* Footer */
+footer{border-top:1px solid #262626}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:1.5rem;padding-top:3rem;padding-bottom:3rem}
+footer .brand{display:flex;flex-direction:column;gap:.25rem}
+footer .brand b{font-family:var(--display);font-weight:400;font-size:1.5rem;letter-spacing:.04em}
+footer .brand span,footer small{font-size:.875rem;color:var(--dim)}
+.social{display:flex;flex-wrap:wrap;gap:1.5rem;font-size:.9375rem}
+.social a{text-decoration:none}
+</style>
+</head>
+<body>
+
+<div id="cms-announcement" data-cms="announcement" data-cms-hide-empty hidden style="background:#FF5A1F;color:#0F0F0F;text-align:center;font-weight:700;padding:.625rem 1rem;font-size:.9375rem"></div>
+<header>
+  <nav class="wrap" aria-label="Main">
+    <a href="#top" class="logo"><span class="logo-mark" aria-hidden="true">NL</span><span class="logo-word">NEXT LEVEL MMA</span></a>
+    <div class="nav-links">
+      <a href="#programs">Programs</a>
+      <a href="#club">The Club</a>
+      <a href="#founding">Founding Members</a>
+      <a href="#faq">FAQ</a>
+      <a href="/checkin">Member check-in</a>
+      <a href="#join" class="btn btn-primary">Book a trial class</a>
+      <button type="button" class="menu-btn" id="menu-btn" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-menu">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path class="mi-open" d="M4 7h16M4 12h16M4 17h16"/><path class="mi-close" d="M6 6l12 12M18 6L6 18" style="display:none"/></svg>
+      </button>
+    </div>
+  </nav>
+  <div class="mobile-menu" id="mobile-menu">
+    <a href="#programs">Programs</a>
+    <a href="#club">The Club</a>
+    <a href="#founding">Founding Members</a>
+    <a href="#faq">FAQ</a>
+    <a href="/checkin" class="mm-checkin">Member check-in →</a>
+    <a href="#join" class="mm-book">Book a trial class</a>
+  </div>
+</header>
+
+<main>
+  <section id="top" class="wrap hero">
+    <div class="hero-copy">
+      <p class="eyebrow" data-cms="hero_tagline">A new martial arts community club · [CITY, TX]</p>
+      <h1>Train hard.<br>Rise<br><span>together.</span></h1>
+      <p class="lead" data-cms="hero_text">Next Level MMA is a startup club built for people who want to learn real martial arts in a room that has their back. Beginners, competitors, adults and kids all train here.</p>
+      <div class="ctas">
+        <a href="#join" class="btn btn-primary">Book a trial class
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>
+        </a>
+        <a href="#programs" class="btn btn-ghost">See programs</a>
+      </div>
+    </div>
+    <div class="hero-photo" data-cms-img="hero_photo_url">
+      <!-- To add a photo: upload hero.jpg next to this file and uncomment the next line -->
+      <!-- <img src="hero.jpg" alt="Coach and members training on the mats at Next Level MMA"> -->
+      <span class="ph">[Hero photo]<br>Coach and members mid-drill on the mats</span>
+      <div class="badge">Now enrolling<br>founding members</div>
+    </div>
+  </section>
+
+  <div class="tape" aria-hidden="true">
+    <div class="wrap"><span>MMA</span><span>/</span><span>Brazilian Jiu-Jitsu</span><span>/</span><span>Muay Thai</span><span>/</span><span>Wrestling</span><span>/</span><span>Kids &amp; Teens</span></div>
+  </div>
+
+  <section id="programs" class="wrap section">
+    <div class="sec-head">
+      <div><p class="eyebrow">01 — Programs</p><h2 class="h2">Pick your path</h2></div>
+      <p class="lead">Every program starts with fundamentals. Train one discipline or put them together the way MMA does.</p>
+    </div>
+    <div class="grid-auto programs">
+      <article class="card"><div class="card-top"><span class="num">01</span><span class="tag" data-cms="program1_tag">All levels</span></div><h3 data-cms="program1_name">MMA</h3><p data-cms="program1_text">Striking, wrestling and grappling put together. Learn how the pieces connect, from stand-up to the ground.</p></article>
+      <article class="card"><div class="card-top"><span class="num">02</span><span class="tag" data-cms="program2_tag">Gi &amp; No-Gi</span></div><h3 data-cms="program2_name">Brazilian Jiu-Jitsu</h3><p data-cms="program2_text">The art of control. Positions, escapes and submissions that let a smaller person handle a bigger one.</p></article>
+      <article class="card"><div class="card-top"><span class="num">03</span><span class="tag" data-cms="program3_tag">Striking</span></div><h3 data-cms="program3_name">Muay Thai</h3><p data-cms="program3_text">The art of eight limbs. Punches, kicks, knees and elbows, built on pad work and real technique.</p></article>
+      <article class="card"><div class="card-top"><span class="num">04</span><span class="tag" data-cms="program4_tag">Grappling</span></div><h3 data-cms="program4_name">Wrestling</h3><p data-cms="program4_text">Takedowns, defense and top control. The base every fighter needs, and a serious workout.</p></article>
+      <article class="card"><div class="card-top"><span class="num">05</span><span class="tag" data-cms="program5_tag">Ages [X–Y]</span></div><h3 data-cms="program5_name">Kids &amp; Teens</h3><p data-cms="program5_text">Confidence, focus and respect on the mats. A safe, structured class with anti-bullying skills.</p></article>
+      <article class="card"><div class="card-top"><span class="num">06</span><span class="tag" data-cms="program6_tag">Members</span></div><h3 data-cms="program6_name">Open Mat</h3><p data-cms="program6_text">Free training time to drill, roll and work on what you learned with your teammates.</p></article>
+    </div>
+  </section>
+
+  <section id="club" class="club">
+    <div class="wrap section">
+      <div class="intro">
+        <p class="eyebrow">02 — The Club</p>
+        <h2 class="h2">Not just a gym.<br>A club.</h2>
+        <p>We're building this from the ground up with our first members. That means a smaller room, coaches who know your name, and a culture where no one is left out.</p>
+      </div>
+      <div>
+        <div class="pillar"><span class="n">01</span><div><h3>Beginners welcome</h3><p>No experience, no ego. Every class is built so a first-timer and a competitor both get better.</p></div></div>
+        <div class="pillar"><span class="n">02</span><div><h3>Real coaching</h3><p>Led by <span data-cms="head_coach">[HEAD COACH NAME]</span>, <span data-cms="coach_credentials">[CREDENTIALS]</span>. Small classes so you actually get corrected.</p></div></div>
+        <div class="pillar"><span class="n">03</span><div><h3>Community first</h3><p>Open mats, team events and a group chat. The people you train with become your crew.</p></div></div>
+        <div class="pillar"><span class="n">04</span><div><h3>Safe by design</h3><p>Clean mats, controlled sparring and a clear code of conduct. You train hard and you go home healthy.</p></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section">
+    <p class="eyebrow">03 — Getting started</p>
+    <h2 class="h2" style="margin-top:.75rem">Three steps to the mat</h2>
+    <div class="grid-auto steps">
+      <div class="step"><span class="k">Step 1</span><h3>Book a trial</h3><p>Fill out the form below and pick the program you are curious about.</p></div>
+      <div class="step"><span class="k">Step 2</span><h3>Meet your coach</h3><p>Come in, get a tour, and take a class at your own pace. No pressure.</p></div>
+      <div class="step"><span class="k">Step 3</span><h3>Join the club</h3><p>Pick a membership, lock in founding pricing, and start training.</p></div>
+    </div>
+  </section>
+
+  <section id="founding" class="wrap" style="padding-bottom:6rem">
+    <div class="founding">
+      <div class="copy">
+        <p class="eyebrow">04 — Founding membership</p>
+        <h2 class="h2">Get in on day one</h2>
+        <p>The first <span data-cms="founding_spots">[NUMBER]</span> members lock in a founding rate for as long as they stay, plus a say in how the club grows.</p>
+      </div>
+      <div class="price-box">
+        <div class="price"><strong data-cms="founding_price">[PRICE]</strong><span>/ month</span></div>
+        <ul class="perks">
+          <li><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FF5A1F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg><span>Founding rate locked for life of membership</span></li>
+          <li><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FF5A1F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg><span>Unlimited classes across all adult programs</span></li>
+          <li><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FF5A1F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg><span>Founding member shirt</span></li>
+          <li><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FF5A1F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg><span>Input on schedule and club events</span></li>
+        </ul>
+        <a href="#join" class="btn btn-primary">Claim a founding spot</a>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq" class="faq-sec">
+    <div class="wrap section">
+      <div class="intro"><p class="eyebrow">05 — FAQ</p><h2 class="h2">Questions before your first class</h2></div>
+      <div>
+        <details open><summary>Do I need any experience?</summary><p>No. Most of our founding members are starting from zero. Every class opens with fundamentals, and coaches pair you with partners at your level.</p></details>
+        <details><summary>What should I bring to my trial class?</summary><p>Comfortable athletic clothes, water, and flip-flops or slides for off the mats. We can point you to the right gloves, rash guard or gi once you decide what to train.</p></details>
+        <details><summary>Do I have to spar?</summary><p>Never. Sparring and live rolling are optional and only happen when you and your coach agree you are ready.</p></details>
+        <details><summary>What ages are the kids &amp; teens classes for?</summary><p>Kids &amp; Teens classes are for ages <span data-cms="kids_ages">[AGE RANGE]</span>. They focus on confidence, discipline and fitness, with anti-bullying skills built in.</p></details>
+        <details><summary>How does founding membership work?</summary><p>The first <span data-cms="founding_spots">[NUMBER]</span> members to join lock in the founding rate of <span data-cms="founding_price">[PRICE]</span>/month for as long as their membership stays active.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section id="join" class="join">
+    <div class="wrap section">
+      <div class="intro">
+        <p class="eyebrow">06 — Join us</p>
+        <h2 class="h2">Your next level<br>starts here</h2>
+        <p class="lead">Tell us a little about you and we'll reach out to set up your trial class and answer anything you want to know.</p>
+        <div class="facts">
+          <span><strong>Location:</strong> <span data-cms="address">[STREET ADDRESS, CITY, TX]</span></span>
+          <span><strong>Class times:</strong> <span data-cms="class_times" style="white-space:pre-line">[DAYS &amp; TIMES]</span></span>
+          <span><strong>Contact:</strong> <a data-cms="phone" data-cms-href="tel" href="#join">[PHONE]</a> · <a data-cms="email" data-cms-href="mailto" href="#join">[EMAIL]@nextlevel-mma.com</a></span>
+        </div>
+      </div>
+
+      <!-- Netlify Forms: submissions appear in Netlify > Forms > "trial-class" -->
+      <form name="trial-class" method="POST" action="/thanks.html" data-netlify="true" netlify-honeypot="bot-field">
+        <input type="hidden" name="form-name" value="trial-class">
+        <p class="hidden"><label>Leave this empty: <input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
+        <div class="field"><label for="nl-name">Full name</label><input id="nl-name" name="name" type="text" required autocomplete="name"></div>
+        <div class="row2">
+          <div class="field"><label for="nl-email">Email</label><input id="nl-email" name="email" type="email" required autocomplete="email"></div>
+          <div class="field"><label for="nl-phone">Phone</label><input id="nl-phone" name="phone" type="tel" autocomplete="tel"></div>
+        </div>
+        <div class="field"><label for="nl-program">I'm interested in</label>
+          <select id="nl-program" name="program">
+            <option>MMA</option><option>Brazilian Jiu-Jitsu</option><option>Muay Thai</option><option>Wrestling</option><option>Kids &amp; Teens</option><option>Not sure yet</option>
+          </select>
+        </div>
+        <div class="field"><label for="nl-exp">Experience level</label>
+          <select id="nl-exp" name="experience">
+            <option>Brand new</option><option>Some training</option><option>Experienced / competitor</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary" style="margin-top:.5rem">Book my trial class</button>
+        <p class="fine">No spam. We'll only contact you about your trial and club news.</p>
+      </form>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="brand"><b>NEXT LEVEL MMA</b><span>nextlevel-mma.com · Martial arts community club</span></div>
+    <div class="social">
+      <a data-cms-link="instagram_url" href="https://instagram.com/">Instagram</a>
+      <a data-cms-link="facebook_url" href="https://facebook.com/">Facebook</a>
+      <a data-cms-link="tiktok_url" href="https://tiktok.com/">TikTok</a>
+      <a data-cms-link="youtube_url" href="https://youtube.com/">YouTube</a>
+      <a href="/checkin">Member check-in</a>
+    </div>
+    <small>© 2026 Next Level MMA. All rights reserved.</small>
+  </div>
+</footer>
+
+<script>
+(function(){
+  var b=document.getElementById('menu-btn'), m=document.getElementById('mobile-menu');
+  if(!b||!m) return;
+  function set(open){ m.classList.toggle('open',open); b.setAttribute('aria-expanded',open?'true':'false'); b.setAttribute('aria-label',open?'Close menu':'Open menu');
+    b.querySelector('.mi-open').style.display=open?'none':''; b.querySelector('.mi-close').style.display=open?'':'none'; }
+  b.addEventListener('click',function(){ set(!m.classList.contains('open')); });
+  m.addEventListener('click',function(e){ if(e.target.closest('a')) set(false); });
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape') set(false); });
+})();
+</script>
+<script src="/cms-config.js"></script>
+<script src="/cms.js"></script>
+</body>
+</html>

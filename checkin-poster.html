@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check-in sign | Next Level MMA</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@500;700&display=swap">
+<style>
+@page{size:letter;margin:0}
+*{box-sizing:border-box}
+body{margin:0;background:#ddd;font-family:Inter,system-ui,sans-serif}
+.sheet{width:8.5in;height:11in;margin:0 auto;background:#0F0F0F;color:#F3F1EC;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:.75in .6in .6in;text-align:center;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.brand{display:flex;align-items:center;gap:14px}
+.mark{width:64px;height:64px;background:#FF5A1F;color:#0F0F0F;display:flex;align-items:center;justify-content:center;font-family:Anton,Impact,sans-serif;font-size:32px}
+.word{font-family:Anton,Impact,sans-serif;font-size:40px;letter-spacing:.04em}
+h1{margin:0;font-family:Anton,Impact,sans-serif;font-weight:400;font-size:120px;line-height:.9;text-transform:uppercase}
+h1 span{color:#FF5A1F}
+.qr{background:#fff;padding:22px}
+.qr img{display:block;width:4.2in;height:4.2in}
+.steps{display:flex;gap:28px;font-size:20px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.steps b{color:#FF5A1F}
+.url{font-size:18px;color:#B9B5AC;letter-spacing:.04em}
+.print-btn{position:fixed;top:16px;right:16px;background:#FF5A1F;color:#0F0F0F;border:none;font:700 16px Inter,sans-serif;padding:14px 22px;cursor:pointer}
+@media print{body{background:#0F0F0F}.print-btn{display:none}}
+</style>
+</head>
+<body>
+<button class="print-btn" onclick="window.print()">Print sign</button>
+<div class="sheet">
+  <div class="brand"><span class="mark">NL</span><span class="word">NEXT LEVEL MMA</span></div>
+  <h1>Check in<br><span>here</span></h1>
+  <div class="qr"><img src="/checkin-qr.svg" alt="QR code linking to nextlevel-mma.com/checkin"></div>
+  <div class="steps"><span><b>1</b> Scan</span><span><b>2</b> Tap check in</span><span><b>3</b> Train</span></div>
+  <div class="url">Or visit nextlevel-mma.com/checkin</div>
+</div>
+</body>
+</html>

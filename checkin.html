@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Check in | Next Level MMA</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0F0F0F">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{--bg:#0F0F0F;--surface:#171717;--line:#2A2A2A;--text:#F3F1EC;--muted:#B9B5AC;--dim:#A8A49C;--accent:#FF5A1F;--ink:#0F0F0F;--display:Anton,Impact,"Arial Narrow",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,sans-serif;line-height:1.5;display:flex;flex-direction:column}
+a{color:var(--text)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem 1.25rem;border-bottom:1px solid #262626}
+.logo{display:flex;align-items:center;gap:.625rem;text-decoration:none}
+.logo-mark{width:36px;height:36px;display:flex;align-items:center;justify-content:center;background:var(--accent);color:var(--ink);font-family:var(--display);font-size:1.125rem}
+.logo-word{font-family:var(--display);font-size:1.25rem;letter-spacing:.04em}
+.clock{font-size:.875rem;color:var(--dim);font-variant-numeric:tabular-nums}
+main{flex:1;display:flex;align-items:flex-start;justify-content:center;padding:2rem 1.25rem 3rem}
+.card{width:100%;max-width:440px;display:flex;flex-direction:column;gap:1.125rem}
+.eyebrow{margin:0;font-size:.75rem;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--accent)}
+h1{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(2.75rem,12vw,3.75rem);line-height:.95;text-transform:uppercase}
+.sub{margin:0;color:var(--muted)}
+.field{display:flex;flex-direction:column;gap:.375rem}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
+label{font-size:.875rem;font-weight:600}
+label small{font-weight:400;color:var(--dim)}
+input[type=text],input[type=tel],select{background:var(--surface);border:1px solid #3A3835;color:var(--text);padding:.875rem 1rem;font-size:1.0625rem;min-height:52px;font-family:inherit;width:100%;border-radius:0}
+input.big{font-size:1.5rem;letter-spacing:.04em;text-align:center;min-height:64px}
+.check{display:flex;align-items:center;gap:.625rem;font-size:.9375rem;color:var(--muted);min-height:44px}
+.check input{width:22px;height:22px;accent-color:var(--accent)}
+.btn{display:flex;align-items:center;justify-content:center;gap:.625rem;width:100%;min-height:64px;padding:1rem 1.5rem;background:var(--accent);color:var(--ink);border:none;font-family:var(--display);font-size:1.75rem;letter-spacing:.05em;text-transform:uppercase;cursor:pointer}
+.btn.secondary{background:transparent;color:var(--text);border:1.5px solid #4A4743;font-size:1.25rem;min-height:56px}
+.btn:disabled{opacity:.6;cursor:wait}
+.link-btn{background:none;border:none;color:var(--muted);font:inherit;font-size:.9375rem;text-decoration:underline;cursor:pointer;padding:.75rem 0;min-height:44px;align-self:center}
+.welcome{background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--accent);padding:1.25rem}
+.welcome strong{display:block;font-family:var(--display);font-weight:400;font-size:2rem;line-height:1.1;text-transform:uppercase}
+.welcome span{color:var(--dim);font-size:.875rem}
+.done{text-align:center;align-items:center}
+.done-icon{width:96px;height:96px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center}
+.done-icon.already{background:#3A3835}
+.done-icon.already svg{stroke:#F3F1EC}
+.done .time{font-family:var(--display);font-size:2.25rem;line-height:1;color:var(--accent)}
+.note{background:#1E1A12;border:1px solid #5A4A1E;color:#F4E3B5;padding:.875rem 1rem;font-size:.9375rem}
+.error{background:#2A1410;border:1px solid #7A2E15;color:#FFD2C2;padding:.875rem 1rem;font-size:.9375rem}
+.pick-list{display:flex;flex-direction:column;gap:.625rem}
+.pick{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:.5rem .875rem;background:var(--surface);border:1px solid var(--line);padding:.875rem 1rem}
+.pick.on{border-color:var(--accent);box-shadow:inset 4px 0 0 var(--accent)}
+.pick input[type=checkbox]{width:26px;height:26px;accent-color:var(--accent);margin:0}
+.pick .who{font-family:var(--display);font-size:1.5rem;line-height:1.1;text-transform:uppercase;cursor:pointer}
+.pick select{grid-column:2;min-height:44px;font-size:1rem;padding:.5rem .75rem}
+.phone-line{color:var(--dim);font-size:.875rem;margin:0}
+.hidden{display:none!important}
+.hp{position:absolute;left:-9999px}
+footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
+</style>
+</head>
+<body>
+<header>
+  <a href="/" class="logo"><span class="logo-mark" aria-hidden="true">NL</span><span class="logo-word">NEXT LEVEL MMA</span></a>
+  <span class="clock" id="clock"></span>
+</header>
+
+<main>
+  <!-- Netlify Forms backup log (keeps the "checkin" form registered on every upload) -->
+  <form name="checkin" data-netlify="true" netlify-honeypot="bot-field" hidden>
+    <input type="hidden" name="form-name" value="checkin">
+    <input name="name"><input name="phone"><input name="class"><input name="returning"><input name="checked_in_at"><input name="bot-field">
+  </form>
+
+  <!-- A: enter phone number -->
+  <section class="card hidden" id="view-phone">
+    <p class="eyebrow">Member check-in</p>
+    <h1>Check in</h1>
+    <p class="sub">Enter your phone number. Members and their family are found instantly. New here? We'll set you up in a few seconds.</p>
+    <form id="phone-form" novalidate>
+      <div class="field"><label for="p-phone">Phone number</label>
+        <input class="big" type="tel" id="p-phone" autocomplete="tel" inputmode="tel" placeholder="(555) 555-5555" required></div>
+      <p class="hp"><label>Leave empty <input id="p-hp" tabindex="-1" autocomplete="off"></label></p>
+      <div class="error hidden" id="err-phone" role="alert" style="margin-top:1rem"></div>
+      <button type="submit" class="btn" id="btn-find" style="margin-top:1rem">Continue</button>
+    </form>
+  </section>
+
+  <!-- B: pick who is checking in (1 or more members on this phone) -->
+  <section class="card hidden" id="view-pick">
+    <p class="eyebrow" id="pick-eyebrow">Welcome back</p>
+    <h1 id="pick-title">Who's checking in?</h1>
+    <p class="phone-line" id="pick-phone"></p>
+    <div class="pick-list" id="pick-list"></div>
+    <label class="check" id="pick-remember-row"><input type="checkbox" id="pick-remember" checked> Remember us on this phone</label>
+    <div class="error hidden" id="err-pick" role="alert"></div>
+    <button type="button" class="btn" id="btn-pick">Check in</button>
+    <button type="button" class="btn secondary" id="btn-addfam">+ Add family member</button>
+    <button type="button" class="link-btn" id="btn-notme">Not you? Use a different number</button>
+  </section>
+
+  <!-- C: new member (new phone, or a new family member on a known phone) -->
+  <section class="card hidden" id="view-new">
+    <p class="eyebrow" id="new-eyebrow">First time here</p>
+    <h1 id="new-title">Welcome</h1>
+    <p class="sub" id="new-intro">We don't have this number yet. Tell us who you are and you're in.</p>
+    <form id="new-form" novalidate>
+      <div style="display:flex;flex-direction:column;gap:1rem">
+        <div class="row2">
+          <div class="field"><label for="n-first">First name</label><input type="text" id="n-first" autocomplete="given-name" required></div>
+          <div class="field"><label for="n-last">Last name</label><input type="text" id="n-last" autocomplete="family-name" required></div>
+        </div>
+        <div class="field"><label for="n-phone">Phone <small>(shared by the family)</small></label><input type="tel" id="n-phone" autocomplete="tel" inputmode="tel" required></div>
+        <div class="field"><label for="n-parent">Parent / guardian name <small>(kids &amp; teens only)</small></label><input type="text" id="n-parent"></div>
+        <div class="field"><label for="n-class">Class today</label><select id="n-class" class="cls" data-trial="1"></select></div>
+        <label class="check"><input type="checkbox" id="n-remember" checked> Remember us on this phone</label>
+        <div class="error hidden" id="err-new" role="alert"></div>
+        <button type="submit" class="btn" id="btn-new">Check in <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></button>
+      </div>
+    </form>
+    <button type="button" class="link-btn" id="btn-new-back">Back</button>
+  </section>
+
+  <!-- D: success -->
+  <section class="card done hidden" id="view-done" role="status" aria-live="polite">
+    <div class="done-icon" id="done-icon" aria-hidden="true"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#0F0F0F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></div>
+    <h1 id="done-title">You're in</h1>
+    <p class="sub" id="done-name">Checked in. Have a great session.</p>
+    <p class="sub hidden" id="done-already"></p>
+    <span class="time" id="done-time"></span>
+    <button type="button" class="link-btn" id="btn-another">Check in someone else</button>
+  </section>
+</main>
+
+<footer>Next Level MMA · Check-ins are recorded with the date and time.</footer>
+
+<script src="/cms-config.js"></script>
+<script>
+(function(){
+  var API=((window.NLMMA_CMS||{}).checkinUrl||'').trim();
+  if(!/^https:\/\/script\.google\.com\//.test(API)) API='';
+  var KEY='nlmma_member', LAST='nlmma_last_checkin';
+  var CLASSES=['MMA','Brazilian Jiu-Jitsu','Muay Thai','Wrestling','Kids & Teens','Open Mat'];
+  var $=function(id){return document.getElementById(id)};
+  var VIEWS=['view-phone','view-pick','view-new','view-done'];
+  // cur.members: [{key, display, cls, on}]
+  var cur={phone:'',members:[],remembered:false};
+
+  function fillClasses(s,trial){ CLASSES.concat(trial?['Trial class (first visit)']:[]).forEach(function(c){var o=document.createElement('option');o.textContent=c;s.appendChild(o)}); }
+  fillClasses($('n-class'),true);
+
+  function store(k,v){try{ if(v===null) localStorage.removeItem(k); else localStorage.setItem(k,JSON.stringify(v)); }catch(e){}}
+  function load(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
+  function fmt(d){return d.toLocaleString([], {weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}
+  function timeOnly(d){return d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}
+  function digits(p){var d=String(p||'').replace(/\D/g,''); if(d.length===11&&d[0]==='1') d=d.slice(1); return d}
+  function pretty(d){return d.length===10?'('+d.slice(0,3)+') '+d.slice(3,6)+'-'+d.slice(6):d}
+  function show(id){VIEWS.forEach(function(v){$(v).classList.toggle('hidden',v!==id)}); var f=$(id).querySelector('input.big,input[type=text]'); if(f&&!f.value) setTimeout(function(){f.focus()},50)}
+  function err(box,msg){ if(!msg){box.classList.add('hidden');return} box.textContent=msg; box.classList.remove('hidden') }
+  function tick(){$('clock').textContent=fmt(new Date())}
+  tick(); setInterval(tick,30000);
+  function validCls(c){return CLASSES.indexOf(c)>-1?c:CLASSES[0]}
+  function joinNames(a){return a.length<2?(a[0]||''):a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+  var FAIL='Check-in did not go through. Check your signal and tap again, or tell a coach.';
+
+  function api(body){
+    return fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)})
+      .then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); });
+  }
+  function rid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,10)}
+  function netlifyLog(name,phone,cls,returning){
+    var data={'form-name':'checkin',name:name,phone:pretty(phone),'class':cls,returning:returning,checked_in_at:fmt(new Date())};
+    var body=Object.keys(data).map(function(k){return encodeURIComponent(k)+'='+encodeURIComponent(data[k])}).join('&');
+    return fetch('/',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body});
+  }
+
+  /* ----- remembered family ----- */
+  function saveFamily(){
+    store(KEY,{phone:cur.phone,members:cur.members.map(function(m){return {key:m.key,display:m.display,cls:m.cls,on:!!m.on}})});
+  }
+  function loadFamily(){
+    var s=load(KEY); if(!s||!s.phone) return null;
+    if(s.members) return s;
+    // older single-member format
+    var nm=s.display||s.name||''; var full=s.name&&s.name.indexOf('.')<0?s.name:'';
+    return {phone:s.phone,members:[{key:full?full.toLowerCase().replace(/\s+/g,' ').trim():null,display:nm,cls:s.cls,on:true}],legacy:true};
+  }
+
+  /* ----- pick view ----- */
+  function renderPick(){
+    var list=$('pick-list'); list.innerHTML='';
+    cur.members.forEach(function(m,i){
+      var row=document.createElement('div'); row.className='pick'+(m.on?' on':'');
+      var cb=document.createElement('input'); cb.type='checkbox'; cb.id='pk'+i; cb.checked=!!m.on;
+      var lb=document.createElement('label'); lb.className='who'; lb.htmlFor=cb.id; lb.textContent=m.display;
+      var sel=document.createElement('select'); sel.setAttribute('aria-label','Class for '+m.display); fillClasses(sel,false); sel.value=validCls(m.cls);
+      cb.addEventListener('change',function(){m.on=cb.checked; row.classList.toggle('on',m.on); updatePickBtn()});
+      sel.addEventListener('change',function(){m.cls=sel.value});
+      row.appendChild(cb); row.appendChild(lb); row.appendChild(sel); list.appendChild(row);
+    });
+    var many=cur.members.length>1;
+    $('pick-eyebrow').textContent=cur.remembered?'Welcome back':'Member check-in';
+    $('pick-title').textContent=many?"Who's checking in?":'Welcome back';
+    $('pick-phone').textContent='Phone ending '+cur.phone.slice(-4)+(many?' · '+cur.members.length+' family members':'');
+    $('pick-remember-row').classList.toggle('hidden',cur.remembered);
+    var last=load(LAST); if(cur.remembered&&last) $('pick-phone').textContent+=' · Last check-in: '+fmt(new Date(last));
+    err($('err-pick')); updatePickBtn();
+  }
+  function updatePickBtn(){
+    var n=cur.members.filter(function(m){return m.on}).length;
+    $('btn-pick').disabled=n===0;
+    $('btn-pick').textContent=n>1?'Check in '+n+' people':'Check in';
+  }
+  function showPick(members,remembered){
+    cur.members=members; cur.remembered=remembered;
+    if(cur.members.length===1) cur.members[0].on=true;
+    renderPick(); show('view-pick');
+  }
+  function fromServer(list,prev){
+    var old={}; (prev||[]).forEach(function(m){ if(m.key) old[m.key]=m; });
+    return list.map(function(p){ var o=old[p.key]; return {key:p.key,display:p.display,cls:o&&o.cls||p.program||CLASSES[0],on:o?!!o.on:false}; });
+  }
+
+  $('btn-pick').addEventListener('click',function(){
+    var btn=this; if(btn.disabled) return;
+    var sel=cur.members.filter(function(m){return m.on});
+    if(!sel.length) return;
+    err($('err-pick'));
+    if(sel.some(function(m){return !m.key})){ err($('err-pick'),'Please re-enter your phone number once to refresh your family list.'); return; }
+    btn.disabled=true;
+    var done;
+    if(API){
+      done=api({action:'checkin',rid:rid(),phone:cur.phone,method:cur.remembered?'remembered':'phone',items:sel.map(function(m){return {key:m.key,cls:m.cls}})})
+        .then(function(r){
+          if(!r.ok) throw new Error(r.error||'fail');
+          if(r.needs_details){ throw new Error('gone'); }
+          r.checked.forEach(function(c){ if(!c.duplicate) netlifyLog(c.display,cur.phone,c.cls,'yes').catch(function(){}); });
+          return r.checked;
+        });
+    } else {
+      done=Promise.all(sel.map(function(m){return netlifyLog(m.display,cur.phone,m.cls,'yes')}))
+        .then(function(rs){ if(rs.some(function(r){return !r.ok})) throw new Error('fail'); return sel.map(function(m){return {display:m.display,duplicate:false}}); });
+    }
+    done.then(function(checked){
+      btn.disabled=false;
+      if(cur.remembered||$('pick-remember').checked){ cur.remembered=true; saveFamily(); }
+      success(checked);
+    }).catch(function(e){
+      btn.disabled=false;
+      if(e&&e.message==='gone'){ forgetAndRestart(false); return; }
+      err($('err-pick'),FAIL);
+    });
+  });
+
+  // A remembered member was removed from the Members sheet: forget them on this phone and sign up fresh.
+  function forgetAndRestart(inactive){
+    store(KEY,null); store(LAST,null);
+    cur.members=[]; cur.remembered=false;
+    goNew(false,inactive);
+  }
+  $('btn-addfam').addEventListener('click',function(){ goNew(true); });
+  $('btn-notme').addEventListener('click',function(){ store(KEY,null);store(LAST,null); cur={phone:'',members:[],remembered:false}; $('p-phone').value=''; show('view-phone'); });
+
+  /* ----- phone lookup ----- */
+  $('phone-form').addEventListener('submit',function(e){
+    e.preventDefault();
+    if($('btn-find').disabled||$('p-hp').value) return;
+    var d=digits($('p-phone').value), btn=$('btn-find'); err($('err-phone'));
+    if(d.length!==10){err($('err-phone'),'Enter a 10-digit phone number.');return}
+    cur.phone=d; cur.remembered=false;
+    if(!API){goNew(false);return}
+    btn.disabled=true;
+    api({action:'lookup',phone:d}).then(function(r){
+      btn.disabled=false;
+      if(!r.ok){err($('err-phone'),r.error==='busy'?'Lots of check-ins right now. Wait a moment and try again.':FAIL);return}
+      if(r.found&&r.members&&r.members.length) showPick(fromServer(r.members,null),false);
+      else goNew(false,r.inactive);
+    }).catch(function(){btn.disabled=false;err($('err-phone'),FAIL)});
+  });
+
+  /* ----- new member / add family member ----- */
+  function goNew(addingToFamily,inactive){
+    cur.adding=!!addingToFamily;
+    ['n-first','n-last','n-parent'].forEach(function(i){$(i).value=''});
+    $('n-phone').value=cur.phone?pretty(cur.phone):'';
+    $('n-class').value=CLASSES[0];
+    $('n-remember').checked=addingToFamily?(cur.remembered||$('pick-remember').checked):true;
+    $('new-eyebrow').textContent=addingToFamily?'Add family member':'First time here';
+    $('new-title').textContent=addingToFamily?'Add to family':'Welcome';
+    $('new-intro').textContent=inactive?'This number is not active. Please see a coach.':
+      addingToFamily?'Add a child or another family member who uses phone ending '+cur.phone.slice(-4)+'.':
+      (API?"We don't have this number yet. Tell us who you are and you're in.":'Tell us who you are and you\u2019re in.');
+    err($('err-new')); show('view-new');
+  }
+  $('btn-new-back').addEventListener('click',function(){ if(cur.adding&&cur.members.length){renderPick();show('view-pick')} else show('view-phone'); });
+  $('new-form').addEventListener('submit',function(e){
+    e.preventDefault();
+    var btn=$('btn-new'); if(btn.disabled) return;
+    var first=$('n-first').value.trim(), last=$('n-last').value.trim(), d=digits($('n-phone').value);
+    var cls=$('n-class').value; err($('err-new'));
+    if(!first||!last){err($('err-new'),'Enter first and last name.');return}
+    if(d.length!==10){err($('err-new'),'Enter a 10-digit phone number.');return}
+    btn.disabled=true;
+    var p;
+    if(API){
+      p=api({action:'checkin',rid:rid(),phone:d,first:first,last:last,parent:$('n-parent').value.trim(),cls:cls,method:cur.adding?'family-add':'new'})
+        .then(function(r){
+          if(!r.ok) throw new Error(r.error||'fail');
+          r.checked.forEach(function(c){ if(!c.duplicate) netlifyLog(c.display,d,c.cls,c.is_new?'no':'yes').catch(function(){}); });
+          return r.checked;
+        });
+    } else {
+      var disp=first+' '+last.charAt(0).toUpperCase()+'.';
+      p=netlifyLog(first+' '+last,d,cls,'no').then(function(r){ if(!r.ok) throw new Error('fail'); return [{display:disp,key:null,duplicate:false}]; });
+    }
+    p.then(function(checked){
+      btn.disabled=false;
+      var c=checked[0]||{};
+      var mcls=cls==='Trial class (first visit)'?CLASSES[0]:cls;
+      if(d!==cur.phone){ cur.members=[]; }
+      cur.phone=d;
+      var key=c.key||(first+' '+last).toLowerCase().replace(/\s+/g,' ');
+      var ex=cur.members.filter(function(m){return m.key===key})[0];
+      if(ex){ ex.cls=mcls; } else cur.members.push({key:key,display:c.display||first,cls:mcls,on:false});
+      if($('n-remember').checked){ cur.remembered=true; saveFamily(); }
+      success(checked);
+    }).catch(function(e){
+      btn.disabled=false;
+      err($('err-new'), e&&e.message==='family_full'?'This phone already has 10 family members. Please see a coach.':
+        e&&e.message==='inactive'?'This member is not active. Please see a coach.':FAIL);
+    });
+  });
+
+  /* ----- done ----- */
+  function success(checked){
+    var now=new Date();
+    var first=function(c){return String(c.display||'').split(' ')[0]};
+    var fresh=checked.filter(function(c){return !c.duplicate}).map(first);
+    var dup=checked.filter(function(c){return c.duplicate}).map(first);
+    var allDup=checked.length>0&&fresh.length===0;
+    if(!allDup) store(LAST,now.toISOString());
+    $('done-title').textContent=allDup?'Already checked in':"You're in";
+    $('done-icon').classList.toggle('already',allDup);
+    if(allDup){
+      $('done-name').textContent=joinNames(dup)+(dup.length>1?' are':' is')+' already checked in. No need to check in again.';
+      $('done-already').classList.add('hidden');
+      $('done-time').textContent='';
+    } else {
+      $('done-name').textContent=(fresh.length?joinNames(fresh)+(fresh.length>1?' are':' is'):'You are')+' checked in. Have a great session.';
+      $('done-already').textContent=dup.length?joinNames(dup)+(dup.length>1?' were':' was')+' already checked in.':'';
+      $('done-already').classList.toggle('hidden',!dup.length);
+      $('done-time').textContent=timeOnly(now);
+    }
+    show('view-done');
+  }
+  $('btn-another').addEventListener('click',function(){
+    cur={phone:'',members:[],remembered:false};
+    $('p-phone').value=''; $('pick-remember').checked=false;
+    var fam=loadFamily();
+    // On a shared phone, "someone else" means a different number
+    show('view-phone');
+  });
+
+  /* ----- start ----- */
+  var fam=loadFamily();
+  if(fam&&fam.members&&fam.members.length){
+    cur.phone=digits(fam.phone);
+    showPick(fam.members,true);
+    if(API){ // refresh the family list in the background (picks up new kids, drops inactive)
+      api({action:'lookup',phone:cur.phone}).then(function(r){
+        if(!r.ok) return;
+        if(!r.found){ forgetAndRestart(r.inactive); return; }
+        if(r.found&&r.members&&r.members.length){
+          if(VIEWS.every(function(v){return v==='view-pick'||$(v).classList.contains('hidden')})){
+            cur.members=fromServer(r.members,cur.members); if(cur.members.length===1) cur.members[0].on=true;
+            saveFamily(); renderPick();
+          }
+        }
+      }).catch(function(){});
+    }
+  } else show('view-phone');
+})();
+</script>
+</body>
+</html>
