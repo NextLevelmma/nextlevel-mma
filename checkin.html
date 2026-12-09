@@ -30,11 +30,11 @@ h1{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(2.75rem,1
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
 label{font-size:.875rem;font-weight:600}
 label small{font-weight:400;color:var(--dim)}
-input[type=text],input[type=tel],select{background:var(--surface);border:1px solid #3A3835;color:var(--text);padding:.875rem 1rem;font-size:1.0625rem;min-height:52px;font-family:inherit;width:100%;border-radius:0}
+input[type=text],input[type=tel],input[type=email],input[type=password],select{background:var(--surface);border:1px solid #3A3835;color:var(--text);padding:.875rem 1rem;font-size:1.0625rem;min-height:52px;font-family:inherit;width:100%;border-radius:0}
 input.big{font-size:1.5rem;letter-spacing:.04em;text-align:center;min-height:64px}
 .check{display:flex;align-items:center;gap:.625rem;font-size:.9375rem;color:var(--muted);min-height:44px}
 .check input{width:22px;height:22px;accent-color:var(--accent)}
-.btn{display:flex;align-items:center;justify-content:center;gap:.625rem;width:100%;min-height:64px;padding:1rem 1.5rem;background:var(--accent);color:var(--ink);border:none;font-family:var(--display);font-size:1.75rem;letter-spacing:.05em;text-transform:uppercase;cursor:pointer}
+.btn{text-decoration:none;display:flex;align-items:center;justify-content:center;gap:.625rem;width:100%;min-height:64px;padding:1rem 1.5rem;background:var(--accent);color:var(--ink);border:none;font-family:var(--display);font-size:1.75rem;letter-spacing:.05em;text-transform:uppercase;cursor:pointer}
 .btn.secondary{background:transparent;color:var(--text);border:1.5px solid #4A4743;font-size:1.25rem;min-height:56px}
 .btn:disabled{opacity:.6;cursor:wait}
 .link-btn{background:none;border:none;color:var(--muted);font:inherit;font-size:.9375rem;text-decoration:underline;cursor:pointer;padding:.75rem 0;min-height:44px;align-self:center}
@@ -55,6 +55,8 @@ input.big{font-size:1.5rem;letter-spacing:.04em;text-align:center;min-height:64p
 .pick .who{font-family:var(--display);font-size:1.5rem;line-height:1.1;text-transform:uppercase;cursor:pointer}
 .pick select{grid-column:2;min-height:44px;font-size:1rem;padding:.5rem .75rem}
 .phone-line{color:var(--dim);font-size:.875rem;margin:0}
+.pin{font-size:2rem;letter-spacing:.6em;text-align:center;min-height:64px;padding-left:1.6rem}
+.actions{display:flex;flex-direction:column;gap:.75rem}
 .hidden{display:none!important}
 .hp{position:absolute;left:-9999px}
 footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
@@ -73,56 +75,64 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     <input name="name"><input name="phone"><input name="class"><input name="returning"><input name="checked_in_at"><input name="bot-field">
   </form>
 
-  <!-- A: enter phone number -->
+  <!-- A: phone + PIN -->
   <section class="card hidden" id="view-phone">
     <p class="eyebrow">Member check-in</p>
     <h1>Check in</h1>
-    <p class="sub">Enter your phone number. Members and their family are found instantly. New here? We'll set you up in a few seconds.</p>
+    <p class="sub">Registered members: enter your phone number and 4-digit PIN.</p>
     <form id="phone-form" novalidate>
       <div class="field"><label for="p-phone">Phone number</label>
         <input class="big" type="tel" id="p-phone" autocomplete="tel" inputmode="tel" placeholder="(555) 555-5555" required></div>
+      <div class="field" style="margin-top:1rem"><label for="p-pin">PIN</label>
+        <input class="pin" type="password" id="p-pin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="••••" required></div>
       <p class="hp"><label>Leave empty <input id="p-hp" tabindex="-1" autocomplete="off"></label></p>
+      <label class="check" style="margin-top:.5rem"><input type="checkbox" id="p-remember"> Remember my number on this phone</label>
       <div class="error hidden" id="err-phone" role="alert" style="margin-top:1rem"></div>
       <button type="submit" class="btn" id="btn-find" style="margin-top:1rem">Continue</button>
     </form>
+    <a class="btn secondary" href="/register">New here? Register</a>
+    <p class="sub" style="font-size:.875rem;text-align:center">Forgot your PIN? Ask a coach to reset it.</p>
   </section>
 
-  <!-- B: pick who is checking in (1 or more members on this phone) -->
+  <!-- B: create a PIN (members from before PINs, or after an admin reset) -->
+  <section class="card hidden" id="view-setpin">
+    <p class="eyebrow">One-time step</p>
+    <h1>Create your PIN</h1>
+    <p class="sub" id="setpin-intro">Pick a 4-digit PIN for phone ending <span id="setpin-phone"></span>. Everyone on this number uses the same PIN.</p>
+    <form id="setpin-form" novalidate>
+      <div class="field"><label for="s-pin">New PIN</label>
+        <input class="pin" type="password" id="s-pin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" required></div>
+      <div class="field" style="margin-top:1rem"><label for="s-pin2">Type it again</label>
+        <input class="pin" type="password" id="s-pin2" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" required></div>
+      <div class="error hidden" id="err-setpin" role="alert" style="margin-top:1rem"></div>
+      <button type="submit" class="btn" id="btn-setpin" style="margin-top:1rem">Save PIN</button>
+    </form>
+    <button type="button" class="link-btn" data-back>Back</button>
+  </section>
+
+  <!-- C: pick who is checking in -->
   <section class="card hidden" id="view-pick">
-    <p class="eyebrow" id="pick-eyebrow">Welcome back</p>
+    <p class="eyebrow">Welcome back</p>
     <h1 id="pick-title">Who's checking in?</h1>
     <p class="phone-line" id="pick-phone"></p>
     <div class="pick-list" id="pick-list"></div>
-    <label class="check" id="pick-remember-row"><input type="checkbox" id="pick-remember" checked> Remember us on this phone</label>
+    <div class="note hidden" id="pick-pending"></div>
     <div class="error hidden" id="err-pick" role="alert"></div>
     <button type="button" class="btn" id="btn-pick">Check in</button>
-    <button type="button" class="btn secondary" id="btn-addfam">+ Add family member</button>
+    <a class="btn secondary" id="btn-addfam" href="/register?add=1">+ Register a family member</a>
     <button type="button" class="link-btn" id="btn-notme">Not you? Use a different number</button>
   </section>
 
-  <!-- C: new member (new phone, or a new family member on a known phone) -->
-  <section class="card hidden" id="view-new">
-    <p class="eyebrow" id="new-eyebrow">First time here</p>
-    <h1 id="new-title">Welcome</h1>
-    <p class="sub" id="new-intro">We don't have this number yet. Tell us who you are and you're in.</p>
-    <form id="new-form" novalidate>
-      <div style="display:flex;flex-direction:column;gap:1rem">
-        <div class="row2">
-          <div class="field"><label for="n-first">First name</label><input type="text" id="n-first" autocomplete="given-name" required></div>
-          <div class="field"><label for="n-last">Last name</label><input type="text" id="n-last" autocomplete="family-name" required></div>
-        </div>
-        <div class="field"><label for="n-phone">Phone <small>(shared by the family)</small></label><input type="tel" id="n-phone" autocomplete="tel" inputmode="tel" required></div>
-        <div class="field"><label for="n-parent">Parent / guardian name <small>(kids &amp; teens only)</small></label><input type="text" id="n-parent"></div>
-        <div class="field"><label for="n-class">Class today</label><select id="n-class" class="cls" data-trial="1"></select></div>
-        <label class="check"><input type="checkbox" id="n-remember" checked> Remember us on this phone</label>
-        <div class="error hidden" id="err-new" role="alert"></div>
-        <button type="submit" class="btn" id="btn-new">Check in <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></button>
-      </div>
-    </form>
-    <button type="button" class="link-btn" id="btn-new-back">Back</button>
+  <!-- D: status messages (not registered / pending / inactive) -->
+  <section class="card hidden" id="view-status">
+    <p class="eyebrow" id="st-eyebrow"></p>
+    <h1 id="st-title"></h1>
+    <p class="sub" id="st-text"></p>
+    <a class="btn hidden" id="st-register" href="/register">Register now</a>
+    <button type="button" class="btn secondary" data-back>Back</button>
   </section>
 
-  <!-- D: success -->
+  <!-- E: done -->
   <section class="card done hidden" id="view-done" role="status" aria-live="polite">
     <div class="done-icon" id="done-icon" aria-hidden="true"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#0F0F0F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></div>
     <h1 id="done-title">You're in</h1>
@@ -140,15 +150,11 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
 (function(){
   var API=((window.NLMMA_CMS||{}).checkinUrl||'').trim();
   if(!/^https:\/\/script\.google\.com\//.test(API)) API='';
-  var KEY='nlmma_member', LAST='nlmma_last_checkin';
+  var KEY='nlmma_phone';
   var CLASSES=['MMA','Brazilian Jiu-Jitsu','Muay Thai','Wrestling','Kids & Teens','Open Mat'];
   var $=function(id){return document.getElementById(id)};
-  var VIEWS=['view-phone','view-pick','view-new','view-done'];
-  // cur.members: [{key, display, cls, on}]
-  var cur={phone:'',members:[],remembered:false};
-
-  function fillClasses(s,trial){ CLASSES.concat(trial?['Trial class (first visit)']:[]).forEach(function(c){var o=document.createElement('option');o.textContent=c;s.appendChild(o)}); }
-  fillClasses($('n-class'),true);
+  var VIEWS=['view-phone','view-setpin','view-pick','view-status','view-done'];
+  var cur={phone:'',pin:'',members:[]};
 
   function store(k,v){try{ if(v===null) localStorage.removeItem(k); else localStorage.setItem(k,JSON.stringify(v)); }catch(e){}}
   function load(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
@@ -156,55 +162,72 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
   function timeOnly(d){return d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}
   function digits(p){var d=String(p||'').replace(/\D/g,''); if(d.length===11&&d[0]==='1') d=d.slice(1); return d}
   function pretty(d){return d.length===10?'('+d.slice(0,3)+') '+d.slice(3,6)+'-'+d.slice(6):d}
-  function show(id){VIEWS.forEach(function(v){$(v).classList.toggle('hidden',v!==id)}); var f=$(id).querySelector('input.big,input[type=text]'); if(f&&!f.value) setTimeout(function(){f.focus()},50)}
+  function show(id){VIEWS.forEach(function(v){$(v).classList.toggle('hidden',v!==id)}); window.scrollTo(0,0)}
   function err(box,msg){ if(!msg){box.classList.add('hidden');return} box.textContent=msg; box.classList.remove('hidden') }
   function tick(){$('clock').textContent=fmt(new Date())}
   tick(); setInterval(tick,30000);
-  function validCls(c){return CLASSES.indexOf(c)>-1?c:CLASSES[0]}
   function joinNames(a){return a.length<2?(a[0]||''):a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+  function fillClasses(s){ CLASSES.forEach(function(c){var o=document.createElement('option');o.textContent=c;s.appendChild(o)}); }
   var FAIL='Check-in did not go through. Check your signal and tap again, or tell a coach.';
+  var OFFLINE='Check-in is not connected right now. Please tell a coach.';
 
   function api(body){
     return fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)})
       .then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); });
   }
   function rid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,10)}
-  function netlifyLog(name,phone,cls,returning){
-    var data={'form-name':'checkin',name:name,phone:pretty(phone),'class':cls,returning:returning,checked_in_at:fmt(new Date())};
+  function netlifyLog(name,phone,cls){
+    var data={'form-name':'checkin',name:name,phone:pretty(phone),'class':cls,returning:'yes',checked_in_at:fmt(new Date())};
     var body=Object.keys(data).map(function(k){return encodeURIComponent(k)+'='+encodeURIComponent(data[k])}).join('&');
     return fetch('/',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body});
   }
-
-  /* ----- remembered family ----- */
-  function saveFamily(){
-    store(KEY,{phone:cur.phone,members:cur.members.map(function(m){return {key:m.key,display:m.display,cls:m.cls,on:!!m.on}})});
+  function pinError(r){
+    if(r.error==='locked') return 'Too many wrong PINs. This number is locked for '+(r.minutes||15)+' minutes. Ask a coach if you forgot your PIN.';
+    if(r.error==='bad_pin') return 'Wrong PIN. '+r.left+(r.left===1?' try':' tries')+' left before this number is locked.';
+    if(r.error==='busy') return 'Lots of check-ins right now. Wait a moment and try again.';
+    return FAIL;
   }
-  function loadFamily(){
-    var s=load(KEY); if(!s||!s.phone) return null;
-    if(s.members) return s;
-    // older single-member format
-    var nm=s.display||s.name||''; var full=s.name&&s.name.indexOf('.')<0?s.name:'';
-    return {phone:s.phone,members:[{key:full?full.toLowerCase().replace(/\s+/g,' ').trim():null,display:nm,cls:s.cls,on:true}],legacy:true};
+  function onlyDigits(el){ el.addEventListener('input',function(){ var v=el.value.replace(/\D/g,'').slice(0,4); if(v!==el.value) el.value=v; }); }
+  ['p-pin','s-pin','s-pin2'].forEach(function(i){onlyDigits($(i))});
+
+  function status(kind,list){
+    var reg=$('st-register'); reg.classList.add('hidden');
+    if(kind==='notfound'){
+      $('st-eyebrow').textContent='Not registered';
+      $('st-title').textContent='Register first';
+      $('st-text').textContent='We don’t have phone '+pretty(cur.phone)+' yet. Register once, a coach approves you, then you can check in.';
+      reg.href='/register?phone='+cur.phone; reg.classList.remove('hidden');
+    } else if(kind==='pending'){
+      $('st-eyebrow').textContent='Waiting for approval';
+      $('st-title').textContent='Almost there';
+      $('st-text').textContent=(list&&list.length?joinNames(list)+(list.length>1?' are':' is')+' registered':'Your registration is in')+' and waiting for a coach to approve it. You can check in once approved.';
+    } else {
+      $('st-eyebrow').textContent='Not active';
+      $('st-title').textContent='See a coach';
+      $('st-text').textContent='This number is not active for check-in. Please talk to a coach.';
+    }
+    show('view-status');
   }
 
   /* ----- pick view ----- */
-  function renderPick(){
+  function renderPick(pending){
     var list=$('pick-list'); list.innerHTML='';
     cur.members.forEach(function(m,i){
       var row=document.createElement('div'); row.className='pick'+(m.on?' on':'');
       var cb=document.createElement('input'); cb.type='checkbox'; cb.id='pk'+i; cb.checked=!!m.on;
       var lb=document.createElement('label'); lb.className='who'; lb.htmlFor=cb.id; lb.textContent=m.display;
-      var sel=document.createElement('select'); sel.setAttribute('aria-label','Class for '+m.display); fillClasses(sel,false); sel.value=validCls(m.cls);
+      var sel=document.createElement('select'); sel.setAttribute('aria-label','Class for '+m.display); fillClasses(sel); sel.value=CLASSES.indexOf(m.cls)>-1?m.cls:CLASSES[0];
       cb.addEventListener('change',function(){m.on=cb.checked; row.classList.toggle('on',m.on); updatePickBtn()});
       sel.addEventListener('change',function(){m.cls=sel.value});
       row.appendChild(cb); row.appendChild(lb); row.appendChild(sel); list.appendChild(row);
     });
     var many=cur.members.length>1;
-    $('pick-eyebrow').textContent=cur.remembered?'Welcome back':'Member check-in';
     $('pick-title').textContent=many?"Who's checking in?":'Welcome back';
     $('pick-phone').textContent='Phone ending '+cur.phone.slice(-4)+(many?' · '+cur.members.length+' family members':'');
-    $('pick-remember-row').classList.toggle('hidden',cur.remembered);
-    var last=load(LAST); if(cur.remembered&&last) $('pick-phone').textContent+=' · Last check-in: '+fmt(new Date(last));
+    var pd=$('pick-pending');
+    if(pending&&pending.length){ pd.textContent=joinNames(pending)+(pending.length>1?' are':' is')+' still waiting for approval.'; pd.classList.remove('hidden'); }
+    else pd.classList.add('hidden');
+    $('btn-addfam').href='/register?add=1&phone='+cur.phone;
     err($('err-pick')); updatePickBtn();
   }
   function updatePickBtn(){
@@ -212,124 +235,59 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     $('btn-pick').disabled=n===0;
     $('btn-pick').textContent=n>1?'Check in '+n+' people':'Check in';
   }
-  function showPick(members,remembered){
-    cur.members=members; cur.remembered=remembered;
-    if(cur.members.length===1) cur.members[0].on=true;
-    renderPick(); show('view-pick');
-  }
-  function fromServer(list,prev){
-    var old={}; (prev||[]).forEach(function(m){ if(m.key) old[m.key]=m; });
-    return list.map(function(p){ var o=old[p.key]; return {key:p.key,display:p.display,cls:o&&o.cls||p.program||CLASSES[0],on:o?!!o.on:false}; });
+  function handleLookup(r){
+    if(!r.found) return status('notfound');
+    if(r.status==='inactive') return status('inactive');
+    if(r.needs_pin){ $('setpin-phone').textContent=cur.phone.slice(-4); $('s-pin').value=''; $('s-pin2').value=''; err($('err-setpin')); show('view-setpin'); return; }
+    if(r.status==='pending') return status('pending',r.pending);
+    if($('p-remember').checked) store(KEY,cur.phone);
+    cur.members=r.members.map(function(p){return {key:p.key,display:p.display,cls:p.program||CLASSES[0],on:r.members.length===1}});
+    renderPick(r.pending); show('view-pick');
   }
 
-  $('btn-pick').addEventListener('click',function(){
-    var btn=this; if(btn.disabled) return;
-    var sel=cur.members.filter(function(m){return m.on});
-    if(!sel.length) return;
-    err($('err-pick'));
-    if(sel.some(function(m){return !m.key})){ err($('err-pick'),'Please re-enter your phone number once to refresh your family list.'); return; }
-    btn.disabled=true;
-    var done;
-    if(API){
-      done=api({action:'checkin',rid:rid(),phone:cur.phone,method:cur.remembered?'remembered':'phone',items:sel.map(function(m){return {key:m.key,cls:m.cls}})})
-        .then(function(r){
-          if(!r.ok) throw new Error(r.error||'fail');
-          if(r.needs_details){ throw new Error('gone'); }
-          r.checked.forEach(function(c){ if(!c.duplicate) netlifyLog(c.display,cur.phone,c.cls,'yes').catch(function(){}); });
-          return r.checked;
-        });
-    } else {
-      done=Promise.all(sel.map(function(m){return netlifyLog(m.display,cur.phone,m.cls,'yes')}))
-        .then(function(rs){ if(rs.some(function(r){return !r.ok})) throw new Error('fail'); return sel.map(function(m){return {display:m.display,duplicate:false}}); });
-    }
-    done.then(function(checked){
-      btn.disabled=false;
-      if(cur.remembered||$('pick-remember').checked){ cur.remembered=true; saveFamily(); }
-      success(checked);
-    }).catch(function(e){
-      btn.disabled=false;
-      if(e&&e.message==='gone'){ forgetAndRestart(false); return; }
-      err($('err-pick'),FAIL);
-    });
-  });
-
-  // A remembered member was removed from the Members sheet: forget them on this phone and sign up fresh.
-  function forgetAndRestart(inactive){
-    store(KEY,null); store(LAST,null);
-    cur.members=[]; cur.remembered=false;
-    goNew(false,inactive);
-  }
-  $('btn-addfam').addEventListener('click',function(){ goNew(true); });
-  $('btn-notme').addEventListener('click',function(){ store(KEY,null);store(LAST,null); cur={phone:'',members:[],remembered:false}; $('p-phone').value=''; show('view-phone'); });
-
-  /* ----- phone lookup ----- */
+  /* ----- phone + PIN ----- */
   $('phone-form').addEventListener('submit',function(e){
     e.preventDefault();
     if($('btn-find').disabled||$('p-hp').value) return;
-    var d=digits($('p-phone').value), btn=$('btn-find'); err($('err-phone'));
+    var d=digits($('p-phone').value), pin=$('p-pin').value, btn=$('btn-find'); err($('err-phone'));
     if(d.length!==10){err($('err-phone'),'Enter a 10-digit phone number.');return}
-    cur.phone=d; cur.remembered=false;
-    if(!API){goNew(false);return}
+    if(!API){err($('err-phone'),OFFLINE);return}
+    cur.phone=d; cur.pin=pin;
     btn.disabled=true;
-    api({action:'lookup',phone:d}).then(function(r){
+    api({action:'lookup',phone:d,pin:pin}).then(function(r){
       btn.disabled=false;
-      if(!r.ok){err($('err-phone'),r.error==='busy'?'Lots of check-ins right now. Wait a moment and try again.':FAIL);return}
-      if(r.found&&r.members&&r.members.length) showPick(fromServer(r.members,null),false);
-      else goNew(false,r.inactive);
+      if(r.ok&&r.pin_required){ err($('err-phone'),'Enter your 4-digit PIN.'); $('p-pin').focus(); return; }
+      if(!r.ok){ err($('err-phone'),pinError(r)); if(r.error==='bad_pin'){$('p-pin').value='';$('p-pin').focus();} return; }
+      handleLookup(r);
     }).catch(function(){btn.disabled=false;err($('err-phone'),FAIL)});
   });
 
-  /* ----- new member / add family member ----- */
-  function goNew(addingToFamily,inactive){
-    cur.adding=!!addingToFamily;
-    ['n-first','n-last','n-parent'].forEach(function(i){$(i).value=''});
-    $('n-phone').value=cur.phone?pretty(cur.phone):'';
-    $('n-class').value=CLASSES[0];
-    $('n-remember').checked=addingToFamily?(cur.remembered||$('pick-remember').checked):true;
-    $('new-eyebrow').textContent=addingToFamily?'Add family member':'First time here';
-    $('new-title').textContent=addingToFamily?'Add to family':'Welcome';
-    $('new-intro').textContent=inactive?'This number is not active. Please see a coach.':
-      addingToFamily?'Add a child or another family member who uses phone ending '+cur.phone.slice(-4)+'.':
-      (API?"We don't have this number yet. Tell us who you are and you're in.":'Tell us who you are and you\u2019re in.');
-    err($('err-new')); show('view-new');
-  }
-  $('btn-new-back').addEventListener('click',function(){ if(cur.adding&&cur.members.length){renderPick();show('view-pick')} else show('view-phone'); });
-  $('new-form').addEventListener('submit',function(e){
+  /* ----- create PIN ----- */
+  $('setpin-form').addEventListener('submit',function(e){
     e.preventDefault();
-    var btn=$('btn-new'); if(btn.disabled) return;
-    var first=$('n-first').value.trim(), last=$('n-last').value.trim(), d=digits($('n-phone').value);
-    var cls=$('n-class').value; err($('err-new'));
-    if(!first||!last){err($('err-new'),'Enter first and last name.');return}
-    if(d.length!==10){err($('err-new'),'Enter a 10-digit phone number.');return}
+    var a=$('s-pin').value, b=$('s-pin2').value, btn=$('btn-setpin'); err($('err-setpin'));
+    if(!/^\d{4}$/.test(a)){err($('err-setpin'),'The PIN must be exactly 4 digits.');return}
+    if(a!==b){err($('err-setpin'),'The two PINs don’t match.');return}
     btn.disabled=true;
-    var p;
-    if(API){
-      p=api({action:'checkin',rid:rid(),phone:d,first:first,last:last,parent:$('n-parent').value.trim(),cls:cls,method:cur.adding?'family-add':'new'})
-        .then(function(r){
-          if(!r.ok) throw new Error(r.error||'fail');
-          r.checked.forEach(function(c){ if(!c.duplicate) netlifyLog(c.display,d,c.cls,c.is_new?'no':'yes').catch(function(){}); });
-          return r.checked;
-        });
-    } else {
-      var disp=first+' '+last.charAt(0).toUpperCase()+'.';
-      p=netlifyLog(first+' '+last,d,cls,'no').then(function(r){ if(!r.ok) throw new Error('fail'); return [{display:disp,key:null,duplicate:false}]; });
-    }
-    p.then(function(checked){
+    api({action:'setpin',phone:cur.phone,pin:a}).then(function(r){
       btn.disabled=false;
-      var c=checked[0]||{};
-      var mcls=cls==='Trial class (first visit)'?CLASSES[0]:cls;
-      if(d!==cur.phone){ cur.members=[]; }
-      cur.phone=d;
-      var key=c.key||(first+' '+last).toLowerCase().replace(/\s+/g,' ');
-      var ex=cur.members.filter(function(m){return m.key===key})[0];
-      if(ex){ ex.cls=mcls; } else cur.members.push({key:key,display:c.display||first,cls:mcls,on:false});
-      if($('n-remember').checked){ cur.remembered=true; saveFamily(); }
-      success(checked);
-    }).catch(function(e){
-      btn.disabled=false;
-      err($('err-new'), e&&e.message==='family_full'?'This phone already has 10 family members. Please see a coach.':
-        e&&e.message==='inactive'?'This member is not active. Please see a coach.':FAIL);
-    });
+      if(!r.ok){ err($('err-setpin'), r.error==='pin_exists'?'This number already has a PIN. Go back and enter it.':pinError(r)); return; }
+      cur.pin=a; handleLookup(r);
+    }).catch(function(){btn.disabled=false;err($('err-setpin'),FAIL)});
+  });
+
+  /* ----- check in ----- */
+  $('btn-pick').addEventListener('click',function(){
+    var btn=this; if(btn.disabled) return;
+    var sel=cur.members.filter(function(m){return m.on}); if(!sel.length) return;
+    err($('err-pick')); btn.disabled=true;
+    api({action:'checkin',rid:rid(),phone:cur.phone,pin:cur.pin,method:'phone+pin',items:sel.map(function(m){return {key:m.key,cls:m.cls}})})
+      .then(function(r){
+        btn.disabled=false;
+        if(!r.ok){ err($('err-pick'), r.error==='not_approved'?'This member is not approved for check-in yet. Please see a coach.':pinError(r)); return; }
+        r.checked.forEach(function(c){ if(!c.duplicate) netlifyLog(c.display,cur.phone,c.cls).catch(function(){}); });
+        success(r.checked);
+      }).catch(function(){btn.disabled=false;err($('err-pick'),FAIL)});
   });
 
   /* ----- done ----- */
@@ -339,47 +297,36 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     var fresh=checked.filter(function(c){return !c.duplicate}).map(first);
     var dup=checked.filter(function(c){return c.duplicate}).map(first);
     var allDup=checked.length>0&&fresh.length===0;
-    if(!allDup) store(LAST,now.toISOString());
     $('done-title').textContent=allDup?'Already checked in':"You're in";
     $('done-icon').classList.toggle('already',allDup);
     if(allDup){
       $('done-name').textContent=joinNames(dup)+(dup.length>1?' are':' is')+' already checked in. No need to check in again.';
-      $('done-already').classList.add('hidden');
-      $('done-time').textContent='';
+      $('done-already').classList.add('hidden'); $('done-time').textContent='';
     } else {
-      $('done-name').textContent=(fresh.length?joinNames(fresh)+(fresh.length>1?' are':' is'):'You are')+' checked in. Have a great session.';
+      $('done-name').textContent=joinNames(fresh)+(fresh.length>1?' are':' is')+' checked in. Have a great session.';
       $('done-already').textContent=dup.length?joinNames(dup)+(dup.length>1?' were':' was')+' already checked in.':'';
       $('done-already').classList.toggle('hidden',!dup.length);
       $('done-time').textContent=timeOnly(now);
     }
+    cur.pin=''; // never keep the PIN after check-in
     show('view-done');
   }
-  $('btn-another').addEventListener('click',function(){
-    cur={phone:'',members:[],remembered:false};
-    $('p-phone').value=''; $('pick-remember').checked=false;
-    var fam=loadFamily();
-    // On a shared phone, "someone else" means a different number
-    show('view-phone');
-  });
 
-  /* ----- start ----- */
-  var fam=loadFamily();
-  if(fam&&fam.members&&fam.members.length){
-    cur.phone=digits(fam.phone);
-    showPick(fam.members,true);
-    if(API){ // refresh the family list in the background (picks up new kids, drops inactive)
-      api({action:'lookup',phone:cur.phone}).then(function(r){
-        if(!r.ok) return;
-        if(!r.found){ forgetAndRestart(r.inactive); return; }
-        if(r.found&&r.members&&r.members.length){
-          if(VIEWS.every(function(v){return v==='view-pick'||$(v).classList.contains('hidden')})){
-            cur.members=fromServer(r.members,cur.members); if(cur.members.length===1) cur.members[0].on=true;
-            saveFamily(); renderPick();
-          }
-        }
-      }).catch(function(){});
-    }
-  } else show('view-phone');
+  function restart(){
+    cur={phone:'',pin:'',members:[]};
+    var saved=load(KEY);
+    $('p-phone').value=saved?pretty(saved):''; $('p-pin').value=''; $('p-remember').checked=!!saved;
+    err($('err-phone')); show('view-phone');
+    setTimeout(function(){ (saved?$('p-pin'):$('p-phone')).focus(); },50);
+  }
+  $('btn-another').addEventListener('click',restart);
+  $('btn-notme').addEventListener('click',function(){ store(KEY,null); restart(); });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-back]'),function(b){b.addEventListener('click',restart)});
+  $('p-remember').addEventListener('change',function(){ if(!this.checked) store(KEY,null); });
+
+  // Old "remembered family" data from the previous version is no longer used.
+  store('nlmma_member',null); store('nlmma_last_checkin',null);
+  restart();
 })();
 </script>
 </body>
