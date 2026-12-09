@@ -7,6 +7,6 @@ window.NLMMA_CMS = {
   /* Member check-in (separate PRIVATE "Members" sheet — never publish it to the web)
      checkinUrl: Apps Script > Deploy > Web app URL (ends in /exec)
      membersUrl: the Members sheet's normal edit link                                   */
-  checkinUrl: "https://script.google.com/macros/s/AKfycbzgIrvNYli4Ipwlm_UtF8RS5-Os2iHNM8SyubOmFYwC7Fqshn6Z5xXaA_bYtoZHbSJVsQ/exec",
+  checkinUrl: "https://script.google.com/macros/s/AKfycbydS_32Atp8WNthSInd9owO7dphblJWV_500Y-rW7nj30ZfSm_YqlfCed8yq7fd3Vv9/exec",
   membersUrl: "https://docs.google.com/spreadsheets/d/1QH7q0Wyp_ScCVy1VWKzQGZduiOk4d05lTNg7UxVevAI/edit?gid=1828692292"
 };
