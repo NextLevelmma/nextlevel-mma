@@ -1,5 +1,5 @@
 /**
- * Next Level MMA — Member registration + check-in + early check-in + trial bookings backend (Google Apps Script)  v7
+ * Next Level MMA — registration, check-in, early check-in, trials + STAFF DASHBOARD backend (Google Apps Script)  v8
  * Lives in: NLMMA Members sheet > Extensions > Apps Script > Code.gs   (source of truth: GitHub apps-script/Code.gs)
  * To update: paste this file, Save, then Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy
  *            (keeps the same /exec URL).
@@ -27,6 +27,11 @@
  * v7 adds TRIALS: every "Book a trial class" form on the homepage is also saved here
  *   Trials   — timestamp | date | name | email | phone | program | experience | status | notes
  *   status dropdown: New → Contacted → Booked → Attended → Joined (or No-show / Not interested)
+ *
+ * v8 adds the STAFF dashboard (nextlevel-mma.com/staff):
+ *   Settings: coach_pin (coaches) and admin_pin (admin, 6+ digits).
+ *   Coach: today's roster, member list (no contact info), attendance history, trials (can update status/notes).
+ *   Admin: everything, plus approve/reject/pause members, reset a PIN, switch classes on/off.
  *
  * Rows from v4 (no status) count as Approved. Run setup() once after updating to fill them in and add the dropdown.
  */
@@ -65,6 +70,8 @@ function doPost(e) {
     if (req.action === 'rsvp') return json(rsvp(req));
     if (req.action === 'coach') return json(coach(req));
     if (req.action === 'trial') return json(trial(req));
+    if (req.action === 'staff') return json(staff(req));
+    if (req.action === 'staff_action') return json(staffAction(req));
     return json({ ok: false, error: 'unknown_action' });
   } catch (err) {
     return json({ ok: false, error: 'server_error' });
@@ -72,7 +79,7 @@ function doPost(e) {
 }
 
 function doGet() {
-  return json({ ok: true, service: 'Next Level MMA check-in', version: 7 });
+  return json({ ok: true, service: 'Next Level MMA check-in', version: 8 });
 }
 
 /* ---------- actions ---------- */
@@ -337,19 +344,14 @@ function rsvp(req) {
   return { ok: true, classes: todayClasses(), rsvps: rsvpsFor(phone), arrived: rsvpsFor(phone, true), locked: locked };
 }
 
-/** { pin } — today's classes with who is coming and who has arrived. */
+/** { pin } — today's classes with who is coming and who has arrived (coach or admin PIN). */
 function coach(req) {
-  var want = String(settingValue('coach_pin') || '').trim();
-  if (!want) return { ok: false, error: 'coach_pin_not_set' };
-  var cache = CacheService.getScriptCache();
-  var fails = Number(cache.get('bad_coach') || 0);
-  if (fails >= MAX_BAD_PINS) return { ok: false, error: 'locked', minutes: LOCK_MINUTES };
-  if (String(req.pin || '') !== want) {
-    fails++; cache.put('bad_coach', String(fails), LOCK_MINUTES * 60);
-    return fails >= MAX_BAD_PINS ? { ok: false, error: 'locked', minutes: LOCK_MINUTES } : { ok: false, error: 'bad_pin', left: MAX_BAD_PINS - fails };
-  }
-  if (fails) cache.remove('bad_coach');
+  var role = staffRole(req.pin);
+  if (role.error) return role.error;
+  return todayRoster();
+}
 
+function todayRoster() {
   var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
   var today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
   var classes = todayClasses().map(function (c) { c.going = []; return c; });
@@ -367,6 +369,156 @@ function coach(req) {
     c.arrived = c.going.filter(function (g) { return g.arrived; }).length;
   });
   return { ok: true, date: Utilities.formatDate(new Date(), tz, 'EEEE, MMM d'), classes: classes };
+}
+
+/* ---------- staff dashboard ---------- */
+
+/** Which role a PIN unlocks: { role: 'admin' | 'coach' } or { error: {...} }. Shared lockout for staff PINs. */
+function staffRole(pin) {
+  var coachPin = String(settingValue('coach_pin') || '').trim();
+  var adminPin = String(settingValue('admin_pin') || '').trim();
+  if (adminPin && adminPin.length < 6) adminPin = ''; // too short to be safe: admin login stays off
+  if (!coachPin && !adminPin) return { error: { ok: false, error: 'coach_pin_not_set' } };
+  var cache = CacheService.getScriptCache();
+  var fails = Number(cache.get('bad_coach') || 0);
+  if (fails >= MAX_BAD_PINS) return { error: { ok: false, error: 'locked', minutes: LOCK_MINUTES } };
+  pin = String(pin || '');
+  var role = adminPin && pin === adminPin ? 'admin' : (coachPin && pin === coachPin ? 'coach' : '');
+  if (!role) {
+    fails++; cache.put('bad_coach', String(fails), LOCK_MINUTES * 60);
+    return { error: fails >= MAX_BAD_PINS ? { ok: false, error: 'locked', minutes: LOCK_MINUTES } : { ok: false, error: 'bad_pin', left: MAX_BAD_PINS - fails } };
+  }
+  if (fails) cache.remove('bad_coach');
+  return { role: role };
+}
+
+/** { pin } — everything the dashboard shows, trimmed to the role. */
+function staff(req) {
+  var auth = staffRole(req.pin);
+  if (auth.error) return auth.error;
+  var admin = auth.role === 'admin';
+  var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
+  var fmt = function (v, p) { return v instanceof Date ? Utilities.formatDate(v, tz, p) : String(v || ''); };
+
+  var members = [];
+  var mrows = sheet(MEMBERS, MEMBER_HEADERS).getDataRange().getValues();
+  for (var i = 1; i < mrows.length; i++) {
+    var r = mrows[i], o = {};
+    MEMBER_HEADERS.forEach(function (h, j) { o[h] = r[j]; });
+    if (!String(o.first_name || '').trim()) continue;
+    var m = { row: i + 1, name: fullName(o), program: String(o.program || ''), parent: String(o.parent_name || ''),
+              status: statusOf(o), active: isActive(o), joined: fmt(o.joined, 'yyyy-MM-dd') };
+    if (admin) {
+      m.phone = prettyPhone(normPhone(o.phone)); m.key = normPhone(o.phone);
+      m.email = String(o.email || ''); m.emergency = String(o.emergency_contact || '');
+      m.has_pin = !!String(o.pin_hash || '').trim(); m.notes = String(o.notes || '');
+    }
+    members.push(m);
+  }
+
+  var attendance = [];
+  var ash = sheet(ATTENDANCE, ATT_HEADERS), alast = ash.getLastRow();
+  if (alast >= 2) {
+    var an = Math.min(1000, alast - 1);
+    var arows = ash.getRange(alast - an + 1, 1, an, ATT_HEADERS.length).getValues();
+    for (var k = arows.length - 1; k >= 0; k--) {
+      var a = arows[k];
+      var item = { date: dateKey(a[1], tz) || fmt(a[0], 'yyyy-MM-dd'), time: fmt(a[2], 'h:mm a') || fmt(a[0], 'h:mm a'),
+                   name: String(a[4] || ''), cls: String(a[5] || ''), method: String(a[6] || '') };
+      if (admin) item.phone = prettyPhone(normPhone(a[3]));
+      attendance.push(item);
+    }
+  }
+
+  var trials = [];
+  var trows = sheet(TRIALS, TRIAL_HEADERS).getDataRange().getValues();
+  for (var t = trows.length - 1; t >= 1; t--) {
+    var x = trows[t];
+    if (!String(x[2] || '').trim()) continue;
+    trials.push({ row: t + 1, date: dateKey(x[1], tz) || fmt(x[0], 'yyyy-MM-dd'), name: String(x[2]), email: String(x[3] || ''),
+                  phone: String(x[4] || ''), program: String(x[5] || ''), experience: String(x[6] || ''),
+                  status: String(x[7] || 'New'), notes: String(x[8] || '') });
+  }
+
+  var out = { ok: true, role: auth.role, roster: todayRoster(), members: members, attendance: attendance,
+              trials: trials, trial_statuses: TRIAL_STATUSES };
+  if (admin) {
+    var schedule = [];
+    var srows = sheet(SCHEDULE, SCHEDULE_HEADERS).getDataRange().getValues();
+    for (var q = 1; q < srows.length; q++) {
+      var c = srows[q];
+      if (!String(c[3] || '').trim()) continue;
+      schedule.push({ row: q + 1, day: String(c[0] || ''), start: timeText(c[1], tz), end: timeText(c[2], tz),
+                      cls: String(c[3]), coach: String(c[4] || ''), active: String(c[5]).toUpperCase() === 'TRUE' || c[5] === true });
+    }
+    out.schedule = schedule;
+  }
+  return out;
+}
+
+/**
+ * { pin, op, ... } — dashboard changes. Every row change re-checks the row still holds the same person/class,
+ * so an edit made in the Sheet meanwhile can't send the change to the wrong row.
+ *   coach + admin: trial { row, name, status, notes }
+ *   admin only:    member_status { row, key, status }, member_active { row, key, active },
+ *                  reset_pin { key }, schedule_active { row, cls, active }
+ */
+function staffAction(req) {
+  var auth = staffRole(req.pin);
+  if (auth.error) return auth.error;
+  var admin = auth.role === 'admin';
+  var op = String(req.op || '');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    if (op === 'trial') {
+      var tsh = sheet(TRIALS, TRIAL_HEADERS);
+      var row = Number(req.row);
+      if (!(row >= 2 && row <= tsh.getLastRow())) return { ok: false, error: 'changed' };
+      var cur = tsh.getRange(row, 1, 1, TRIAL_HEADERS.length).getValues()[0];
+      if (String(cur[2]) !== String(req.name || '')) return { ok: false, error: 'changed' };
+      if (req.status !== undefined) {
+        if (TRIAL_STATUSES.indexOf(String(req.status)) < 0) return { ok: false, error: 'bad_value' };
+        tsh.getRange(row, 8).setValue(String(req.status));
+      }
+      if (req.notes !== undefined) tsh.getRange(row, 9).setValue(clean(req.notes, 500));
+      return { ok: true };
+    }
+    if (!admin) return { ok: false, error: 'admin_only' };
+
+    if (op === 'member_status' || op === 'member_active') {
+      var msh = sheet(MEMBERS, MEMBER_HEADERS);
+      var mrow = Number(req.row);
+      if (!(mrow >= 2 && mrow <= msh.getLastRow())) return { ok: false, error: 'changed' };
+      if (normPhone(msh.getRange(mrow, COL.phone).getValue()) !== String(req.key || '')) return { ok: false, error: 'changed' };
+      if (op === 'member_status') {
+        if (STATUSES.indexOf(String(req.status)) < 0) return { ok: false, error: 'bad_value' };
+        msh.getRange(mrow, COL.status).setValue(String(req.status));
+      } else {
+        msh.getRange(mrow, COL.active).setValue(req.active ? true : false);
+      }
+      return { ok: true };
+    }
+    if (op === 'reset_pin') {
+      var key = normPhone(req.key);
+      var fam = findMembers(key);
+      if (key.length !== 10 || !fam.length) return { ok: false, error: 'changed' };
+      writeHash(fam, '');
+      CacheService.getScriptCache().remove('bad_' + key);
+      return { ok: true, count: fam.length };
+    }
+    if (op === 'schedule_active') {
+      var ssh = sheet(SCHEDULE, SCHEDULE_HEADERS);
+      var srow = Number(req.row);
+      if (!(srow >= 2 && srow <= ssh.getLastRow())) return { ok: false, error: 'changed' };
+      if (String(ssh.getRange(srow, 4).getValue()) !== String(req.cls || '')) return { ok: false, error: 'changed' };
+      ssh.getRange(srow, 6).setValue(req.active ? 'TRUE' : 'FALSE');
+      return { ok: true };
+    }
+    return { ok: false, error: 'unknown_action' };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 /** Today's classes from the Schedule tab, in start-time order. open = class has not started yet. */
@@ -424,6 +576,12 @@ function markArrived(phone, names) {
       sh.getRange(i + 1, 9).setValue('yes');
     }
   }
+}
+
+function hasSetting(key) {
+  var rows = sheet(SETTINGS, SETTINGS_HEADERS).getDataRange().getValues();
+  for (var i = 1; i < rows.length; i++) if (String(rows[i][0]).trim() === key) return true;
+  return false;
 }
 
 function settingValue(key) {
@@ -677,10 +835,9 @@ function setup() {
   }
   sheet(RSVPS, RSVP_HEADERS);
   var st = sheet(SETTINGS, SETTINGS_HEADERS);
-  if (!String(settingValue('coach_pin'))) {
-    st.getRange('B:B').setNumberFormat('@'); // keep a PIN like 0123 as typed
-    st.appendRow(['coach_pin', '', 'PIN for nextlevel-mma.com/coach (digits only). Share only with coaches.']);
-  }
+  st.getRange('B:B').setNumberFormat('@'); // keep a PIN like 0123 as typed
+  if (!hasSetting('coach_pin')) st.appendRow(['coach_pin', '', 'Coach PIN for nextlevel-mma.com/staff (digits only). Share only with coaches.']);
+  if (!hasSetting('admin_pin')) st.appendRow(['admin_pin', '', 'Admin PIN for nextlevel-mma.com/staff: 6+ digits, different from the coach PIN. Keep private.']);
   // v7: trial bookings
   var tr = sheet(TRIALS, TRIAL_HEADERS);
   var trMax = tr.getMaxRows();

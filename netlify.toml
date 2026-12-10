@@ -21,3 +21,16 @@
   to = "/"
   status = 404
   force = true
+
+# Old coach page now lives inside the staff dashboard
+[[redirects]]
+  from = "/coach"
+  to = "/staff"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/coach.html"
+  to = "/staff"
+  status = 301
+  force = true
