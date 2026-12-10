@@ -1,5 +1,5 @@
 /**
- * Next Level MMA — Member registration + check-in backend (Google Apps Script)  v5
+ * Next Level MMA — Member registration + check-in + early check-in backend (Google Apps Script)  v6
  * Lives in: NLMMA Members sheet > Extensions > Apps Script > Code.gs   (source of truth: GitHub apps-script/Code.gs)
  * To update: paste this file, Save, then Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy
  *            (keeps the same /exec URL).
@@ -17,6 +17,13 @@
  *                status | pin_hash | email | emergency_contact | waiver
  *   Attendance — timestamp | date | time | phone | name | class | method | new_member
  *
+ * v6 adds EARLY CHECK-IN (same-day RSVP from home) + a COACH page:
+ *   Schedule — day | start | end | class | coach | active      (admin edits; day can be "Mon, Wed")
+ *   RSVPs    — timestamp | date | class_id | class | start | phone | name | status | arrived
+ *   Settings — key | value   (coach_pin = the PIN for nextlevel-mma.com/coach)
+ *   Members check in early on the day of class, until the class starts. They still check in at the door;
+ *   that marks their RSVP "arrived" so the coach sees who showed up.
+ *
  * Rows from v4 (no status) count as Approved. Run setup() once after updating to fill them in and add the dropdown.
  */
 
@@ -33,6 +40,12 @@ var MAX_BAD_PINS = 5;             // wrong PINs before the phone is locked
 var LOCK_MINUTES = 15;
 var DUPLICATE_WINDOW_MIN = 10;    // same person within 10 minutes = one check-in
 var MAX_FAMILY = 10;
+var SCHEDULE = 'Schedule';
+var RSVPS = 'RSVPs';
+var SETTINGS = 'Settings';
+var SCHEDULE_HEADERS = ['day', 'start', 'end', 'class', 'coach', 'active'];
+var RSVP_HEADERS = ['timestamp', 'date', 'class_id', 'class', 'start', 'phone', 'name', 'status', 'arrived'];
+var SETTINGS_HEADERS = ['key', 'value', 'notes'];
 
 function doPost(e) {
   try {
@@ -42,6 +55,8 @@ function doPost(e) {
     if (req.action === 'setpin') return json(setPin(req));
     if (req.action === 'checkin') return json(checkin(req));
     if (req.action === 'register') return json(register(req));
+    if (req.action === 'rsvp') return json(rsvp(req));
+    if (req.action === 'coach') return json(coach(req));
     return json({ ok: false, error: 'unknown_action' });
   } catch (err) {
     return json({ ok: false, error: 'server_error' });
@@ -49,7 +64,7 @@ function doPost(e) {
 }
 
 function doGet() {
-  return json({ ok: true, service: 'Next Level MMA check-in', version: 5 });
+  return json({ ok: true, service: 'Next Level MMA check-in', version: 6 });
 }
 
 /* ---------- actions ---------- */
@@ -80,7 +95,9 @@ function lookup(req) {
 
   var pending = live.filter(function (m) { return statusOf(m) === 'pending'; }).map(display);
   if (!approved.length) return { ok: true, found: true, status: 'pending', pending: pending };
-  return { ok: true, found: true, members: listView(approved), pending: pending };
+  var out = { ok: true, found: true, members: listView(approved), pending: pending };
+  if (req.today) { out.classes = todayClasses(); out.rsvps = rsvpsFor(phone); }
+  return out;
 }
 
 /** { phone, pin } — first-time PIN for approved members who have none yet (v4 members, or after an admin reset). */
@@ -152,6 +169,7 @@ function checkin(req) {
       return { key: memberKey(t.m.first_name, t.m.last_name), display: shortOrFull(t.m, family), cls: t.cls, duplicate: dup };
     });
 
+    try { markArrived(phone, targets.map(function (t) { return fullName(t.m); })); } catch (e) {}
     var res = { ok: true, found: true, checked: checked };
     if (rid) cache.put('rid_' + rid, JSON.stringify(res), 600);
     return res;
@@ -211,6 +229,177 @@ function register(req) {
   }
   notifyAdmin(first + ' ' + last, phone, clean(req.program, 60), clean(req.parent, 60));
   return { ok: true, status: 'pending', display: display({ first_name: first, last_name: last }) };
+}
+
+/* ---------- early check-in (RSVP) ---------- */
+
+/**
+ * { phone, pin, class_id, items: [key], cancel: bool }
+ * Same day only, until the class starts. Approved + active members only.
+ */
+function rsvp(req) {
+  var phone = normPhone(req.phone);
+  if (phone.length !== 10) return { ok: false, error: 'bad_phone' };
+  var family = findMembers(phone);
+  var hash = familyHash(family);
+  if (!hash) return { ok: false, error: 'no_pin' };
+  var bad = checkPin(phone, req.pin, hash);
+  if (bad) return bad;
+
+  var cls = todayClasses().filter(function (c) { return c.id === String(req.class_id || ''); })[0];
+  if (!cls) return { ok: false, error: 'no_class' };
+  if (!cls.open) return { ok: false, error: 'class_started' };
+
+  var people = [];
+  (req.items || []).slice(0, MAX_FAMILY).forEach(function (k) {
+    var m = family.filter(function (x) {
+      return isActive(x) && statusOf(x) === 'approved' && memberKey(x.first_name, x.last_name) === String(k);
+    })[0];
+    if (m && people.indexOf(m) < 0) people.push(m);
+  });
+  if (!people.length) return { ok: false, error: 'not_approved' };
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
+    var today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+    var sh = sheet(RSVPS, RSVP_HEADERS);
+    var rows = sh.getDataRange().getValues();
+    people.forEach(function (m) {
+      var name = fullName(m), row = -1;
+      for (var i = 1; i < rows.length; i++) {
+        if (dateKey(rows[i][1], tz) === today && String(rows[i][2]) === cls.id &&
+            normPhone(rows[i][5]) === phone && String(rows[i][6]).toLowerCase() === name.toLowerCase()) { row = i + 1; break; }
+      }
+      if (req.cancel) {
+        if (row > 0) sh.getRange(row, 8).setValue('cancelled');
+      } else if (row > 0) {
+        sh.getRange(row, 8).setValue('going');
+      } else {
+        sh.appendRow([new Date(), today, cls.id, cls.cls, cls.start, "'" + phone, name, 'going', '']);
+      }
+    });
+  } finally {
+    lock.releaseLock();
+  }
+  return { ok: true, classes: todayClasses(), rsvps: rsvpsFor(phone) };
+}
+
+/** { pin } — today's classes with who is coming and who has arrived. */
+function coach(req) {
+  var want = String(settingValue('coach_pin') || '').trim();
+  if (!want) return { ok: false, error: 'coach_pin_not_set' };
+  var cache = CacheService.getScriptCache();
+  var fails = Number(cache.get('bad_coach') || 0);
+  if (fails >= MAX_BAD_PINS) return { ok: false, error: 'locked', minutes: LOCK_MINUTES };
+  if (String(req.pin || '') !== want) {
+    fails++; cache.put('bad_coach', String(fails), LOCK_MINUTES * 60);
+    return fails >= MAX_BAD_PINS ? { ok: false, error: 'locked', minutes: LOCK_MINUTES } : { ok: false, error: 'bad_pin', left: MAX_BAD_PINS - fails };
+  }
+  if (fails) cache.remove('bad_coach');
+
+  var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
+  var today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  var classes = todayClasses().map(function (c) { c.going = []; return c; });
+  var byId = {}; classes.forEach(function (c) { byId[c.id] = c; });
+  var rows = sheet(RSVPS, RSVP_HEADERS).getDataRange().getValues();
+  for (var i = 1; i < rows.length; i++) {
+    var r = rows[i];
+    if (dateKey(r[1], tz) !== today || String(r[7]) !== 'going') continue;
+    var c = byId[String(r[2])];
+    if (c) c.going.push({ name: String(r[6]), arrived: String(r[8]) === 'yes' });
+  }
+  classes.forEach(function (c) {
+    c.going.sort(function (a, b) { return a.name.localeCompare(b.name); });
+    c.count = c.going.length;
+    c.arrived = c.going.filter(function (g) { return g.arrived; }).length;
+  });
+  return { ok: true, date: Utilities.formatDate(new Date(), tz, 'EEEE, MMM d'), classes: classes };
+}
+
+/** Today's classes from the Schedule tab, in start-time order. open = class has not started yet. */
+function todayClasses() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var tz = ss.getSpreadsheetTimeZone();
+  var now = new Date();
+  var dow = Utilities.formatDate(now, tz, 'EEE').toLowerCase().substring(0, 3); // mon, tue, ...
+  var nowMin = Number(Utilities.formatDate(now, tz, 'H')) * 60 + Number(Utilities.formatDate(now, tz, 'm'));
+  var rows = sheet(SCHEDULE, SCHEDULE_HEADERS).getDataRange().getValues();
+  var out = [];
+  for (var i = 1; i < rows.length; i++) {
+    var r = rows[i];
+    var cls = clean(r[3], 60);
+    if (!cls || String(r[5]).toUpperCase() === 'FALSE') continue;
+    var days = String(r[0] || '').toLowerCase().split(/[^a-z]+/).filter(String).map(function (d) { return d.substring(0, 3); });
+    if (days.indexOf(dow) < 0 && days.indexOf('dai') < 0 && days.indexOf('eve') < 0) continue;
+    var start = timeText(r[1], tz), end = timeText(r[2], tz);
+    var startMin = toMinutes(start);
+    if (startMin < 0) continue;
+    out.push({ id: dow + '|' + start + '|' + cls, cls: cls, start: start, end: end, coach: clean(r[4], 60),
+               open: nowMin < startMin, startMin: startMin });
+  }
+  out.sort(function (a, b) { return a.startMin - b.startMin; });
+  return out;
+}
+
+/** { class_id: [memberKey, ...] } of today's "going" RSVPs for this phone. */
+function rsvpsFor(phone) {
+  var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
+  var today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  var rows = sheet(RSVPS, RSVP_HEADERS).getDataRange().getValues();
+  var out = {};
+  for (var i = 1; i < rows.length; i++) {
+    var r = rows[i];
+    if (dateKey(r[1], tz) !== today || normPhone(r[5]) !== phone || String(r[7]) !== 'going') continue;
+    var id = String(r[2]);
+    (out[id] = out[id] || []).push(String(r[6]).trim().toLowerCase().replace(/\s+/g, ' '));
+  }
+  return out;
+}
+
+/** Door check-in: mark today's RSVPs for these people as arrived. */
+function markArrived(phone, names) {
+  var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
+  var today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  var sh = sheet(RSVPS, RSVP_HEADERS);
+  var rows = sh.getDataRange().getValues();
+  var want = names.map(function (n) { return n.toLowerCase(); });
+  for (var i = 1; i < rows.length; i++) {
+    var r = rows[i];
+    if (dateKey(r[1], tz) === today && normPhone(r[5]) === phone && String(r[7]) === 'going' &&
+        want.indexOf(String(r[6]).toLowerCase()) > -1 && String(r[8]) !== 'yes') {
+      sh.getRange(i + 1, 9).setValue('yes');
+    }
+  }
+}
+
+function settingValue(key) {
+  var rows = sheet(SETTINGS, SETTINGS_HEADERS).getDataRange().getValues();
+  for (var i = 1; i < rows.length; i++) if (String(rows[i][0]).trim() === key) return rows[i][1];
+  return '';
+}
+
+// A cell may hold a date or the text "2026-12-10"; return yyyy-MM-dd either way.
+function dateKey(v, tz) {
+  return v instanceof Date ? Utilities.formatDate(v, tz, 'yyyy-MM-dd') : String(v || '').trim();
+}
+
+// A Schedule time cell may be a real time (Date) or text like "6:00 PM" / "18:00"; return "6:00 PM".
+function timeText(v, tz) {
+  if (v instanceof Date) return Utilities.formatDate(v, tz, 'h:mm a');
+  var m = toMinutes(String(v || ''));
+  if (m < 0) return String(v || '').trim();
+  var h = Math.floor(m / 60), mi = m % 60;
+  return ((h % 12) || 12) + ':' + (mi < 10 ? '0' : '') + mi + ' ' + (h < 12 ? 'AM' : 'PM');
+}
+
+function toMinutes(t) {
+  var m = String(t || '').trim().toLowerCase().match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm|a|p)?$/);
+  if (!m) return -1;
+  var h = Number(m[1]), mi = Number(m[2] || 0);
+  if (m[3]) { if (h === 12) h = 0; if (m[3].charAt(0) === 'p') h += 12; }
+  return h > 23 || mi > 59 ? -1 : h * 60 + mi;
 }
 
 /* ---------- PIN ---------- */
@@ -423,5 +612,22 @@ function setup() {
   sh.setConditionalFormatRules(rules);
 
   sh.hideColumns(COL.pin_hash);
+
+  // v6: schedule, RSVPs, settings
+  var sc = sheet(SCHEDULE, SCHEDULE_HEADERS);
+  sc.getRange('B:C').setNumberFormat('@'); // keep times as typed text, e.g. 6:00 PM (real time cells format oddly)
+  if (sc.getLastRow() < 2) {
+    sc.getRange(2, 1, 2, 6).setValues([
+      ['Mon, Wed', '6:00 PM', '7:00 PM', 'MMA', '', 'FALSE'],
+      ['Sat', '10:00 AM', '11:00 AM', 'Kids & Teens', '', 'FALSE']
+    ]);
+    sc.getRange('G1').setValue('EXAMPLE rows (active = FALSE). Replace with the real schedule and set active to TRUE. Day can be "Mon, Wed, Fri".');
+  }
+  sheet(RSVPS, RSVP_HEADERS);
+  var st = sheet(SETTINGS, SETTINGS_HEADERS);
+  if (!String(settingValue('coach_pin'))) {
+    st.getRange('B:B').setNumberFormat('@'); // keep a PIN like 0123 as typed
+    st.appendRow(['coach_pin', '', 'PIN for nextlevel-mma.com/coach (digits only). Share only with coaches.']);
+  }
   MailApp.getRemainingDailyQuota(); // triggers the email permission prompt now
 }

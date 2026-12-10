@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Coach | Next Level MMA</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0F0F0F">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{--bg:#0F0F0F;--surface:#171717;--line:#2A2A2A;--text:#F3F1EC;--muted:#B9B5AC;--dim:#A8A49C;--accent:#FF5A1F;--ink:#0F0F0F;--display:Anton,Impact,"Arial Narrow",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,sans-serif;line-height:1.5;display:flex;flex-direction:column}
+a{color:var(--text)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem 1.25rem;border-bottom:1px solid #262626}
+.logo{display:flex;align-items:center;gap:.625rem;text-decoration:none}
+.logo-mark{width:36px;height:36px;display:flex;align-items:center;justify-content:center;background:var(--accent);color:var(--ink);font-family:var(--display);font-size:1.125rem}
+.logo-word{font-family:var(--display);font-size:1.25rem;letter-spacing:.04em}
+.clock{font-size:.875rem;color:var(--dim);font-variant-numeric:tabular-nums}
+main{flex:1;display:flex;align-items:flex-start;justify-content:center;padding:2rem 1.25rem 3rem}
+.card{width:100%;max-width:440px;display:flex;flex-direction:column;gap:1.125rem}
+.eyebrow{margin:0;font-size:.75rem;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--accent)}
+h1{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(2.75rem,12vw,3.75rem);line-height:.95;text-transform:uppercase}
+.sub{margin:0;color:var(--muted)}
+.field{display:flex;flex-direction:column;gap:.375rem}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
+label{font-size:.875rem;font-weight:600}
+label small{font-weight:400;color:var(--dim)}
+input[type=text],input[type=tel],input[type=email],input[type=password],select{background:var(--surface);border:1px solid #3A3835;color:var(--text);padding:.875rem 1rem;font-size:1.0625rem;min-height:52px;font-family:inherit;width:100%;border-radius:0}
+input.big{font-size:1.5rem;letter-spacing:.04em;text-align:center;min-height:64px}
+.check{display:flex;align-items:center;gap:.625rem;font-size:.9375rem;color:var(--muted);min-height:44px}
+.check input{width:22px;height:22px;accent-color:var(--accent)}
+.btn{text-decoration:none;display:flex;align-items:center;justify-content:center;gap:.625rem;width:100%;min-height:64px;padding:1rem 1.5rem;background:var(--accent);color:var(--ink);border:none;font-family:var(--display);font-size:1.75rem;letter-spacing:.05em;text-transform:uppercase;cursor:pointer}
+.btn.secondary{background:transparent;color:var(--text);border:1.5px solid #4A4743;font-size:1.25rem;min-height:56px}
+.btn:disabled{opacity:.6;cursor:wait}
+.link-btn{background:none;border:none;color:var(--muted);font:inherit;font-size:.9375rem;text-decoration:underline;cursor:pointer;padding:.75rem 0;min-height:44px;align-self:center}
+.welcome{background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--accent);padding:1.25rem}
+.welcome strong{display:block;font-family:var(--display);font-weight:400;font-size:2rem;line-height:1.1;text-transform:uppercase}
+.welcome span{color:var(--dim);font-size:.875rem}
+.done{text-align:center;align-items:center}
+.done-icon{width:96px;height:96px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center}
+.done-icon.already{background:#3A3835}
+.done-icon.already svg{stroke:#F3F1EC}
+.done .time{font-family:var(--display);font-size:2.25rem;line-height:1;color:var(--accent)}
+.note{background:#1E1A12;border:1px solid #5A4A1E;color:#F4E3B5;padding:.875rem 1rem;font-size:.9375rem}
+.error{background:#2A1410;border:1px solid #7A2E15;color:#FFD2C2;padding:.875rem 1rem;font-size:.9375rem}
+.pick-list{display:flex;flex-direction:column;gap:.625rem}
+.pick{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:.5rem .875rem;background:var(--surface);border:1px solid var(--line);padding:.875rem 1rem}
+.pick.on{border-color:var(--accent);box-shadow:inset 4px 0 0 var(--accent)}
+.pick input[type=checkbox]{width:26px;height:26px;accent-color:var(--accent);margin:0}
+.pick .who{font-family:var(--display);font-size:1.5rem;line-height:1.1;text-transform:uppercase;cursor:pointer}
+.pick select{grid-column:2;min-height:44px;font-size:1rem;padding:.5rem .75rem}
+.phone-line{color:var(--dim);font-size:.875rem;margin:0}
+.pin{font-size:2rem;letter-spacing:.6em;text-align:center;min-height:64px;padding-left:1.6rem}
+.actions{display:flex;flex-direction:column;gap:.75rem}
+.cls-card{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);padding:1rem 1.125rem;display:flex;flex-direction:column;gap:.5rem}
+.cls-card.closed{border-left-color:#3A3835;opacity:.6}
+.cls-card.going{border-color:var(--accent)}
+.cls-top{display:flex;justify-content:space-between;align-items:baseline;gap:.75rem}
+.cls-time{font-family:var(--display);font-size:1.75rem;line-height:1;color:var(--accent)}
+.cls-name{font-family:var(--display);font-size:1.5rem;line-height:1.1;text-transform:uppercase}
+.cls-meta{color:var(--dim);font-size:.875rem}
+.cls-card .btn{min-height:52px;font-size:1.25rem}
+.who-row{display:flex;flex-wrap:wrap;gap:.5rem}
+.chip{display:inline-flex;align-items:center;gap:.5rem;background:var(--surface);border:1px solid #3A3835;padding:.5rem .875rem;min-height:44px;cursor:pointer;font-weight:600}
+.chip input{width:20px;height:20px;accent-color:var(--accent);margin:0}
+.badge{display:inline-block;background:var(--accent);color:var(--ink);font-weight:700;font-size:.75rem;padding:.15rem .5rem;letter-spacing:.04em;text-transform:uppercase}
+.count{font-family:var(--display);font-size:3rem;line-height:1}
+.names{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:.25rem}
+.names li{display:flex;justify-content:space-between;border-bottom:1px solid #262626;padding:.375rem 0}
+.names li.ok span:last-child{color:#7BD88F;font-weight:700}
+.hidden{display:none!important}
+.hp{position:absolute;left:-9999px}
+footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
+</style>
+</head>
+<body>
+<header>
+  <a href="/" class="logo"><span class="logo-mark" aria-hidden="true">NL</span><span class="logo-word">NEXT LEVEL MMA</span></a>
+  <span class="clock" id="clock"></span>
+</header>
+
+<main>
+  <section class="card hidden" id="view-pin">
+    <p class="eyebrow">Coaches</p>
+    <h1>Today's roster</h1>
+    <p class="sub">Enter the coach PIN to see who's coming to today's classes.</p>
+    <form id="pin-form" novalidate>
+      <div class="field"><label for="k-pin">Coach PIN</label>
+        <input class="pin" type="password" id="k-pin" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off" required></div>
+      <div class="error hidden" id="err-pin" role="alert" style="margin-top:1rem"></div>
+      <button type="submit" class="btn" id="btn-pin" style="margin-top:1rem">Show roster</button>
+    </form>
+  </section>
+
+  <section class="card hidden" id="view-roster" style="max-width:640px">
+    <p class="eyebrow" id="r-date">Today</p>
+    <h1>Who's coming</h1>
+    <p class="phone-line" id="r-updated"></p>
+    <div class="error hidden" id="err-roster" role="alert"></div>
+    <div class="actions" id="r-list"></div>
+    <p class="sub hidden" id="r-none">No classes on the schedule today. Add them in the Schedule tab of the Members sheet.</p>
+    <button type="button" class="btn secondary" id="btn-refresh">Refresh</button>
+    <button type="button" class="link-btn" id="btn-lock">Lock</button>
+  </section>
+</main>
+
+<footer>Next Level MMA · Coach view · Updates every minute while open.</footer>
+
+<script src="/cms-config.js"></script>
+<script>
+(function(){
+  var API=((window.NLMMA_CMS||{}).checkinUrl||'').trim();
+  if(!/^https:\/\/script\.google\.com\//.test(API)) API='';
+  var $=function(id){return document.getElementById(id)};
+  var pin='', timer=null;
+  function fmt(d){return d.toLocaleString([], {weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}
+  function tick(){$('clock').textContent=fmt(new Date())} tick(); setInterval(tick,30000);
+  function err(box,msg){ if(!msg){box.classList.add('hidden');return} box.textContent=msg; box.classList.remove('hidden') }
+  function show(id){['view-pin','view-roster'].forEach(function(v){$(v).classList.toggle('hidden',v!==id)})}
+  function why(r){
+    if(r.error==='coach_pin_not_set') return 'No coach PIN is set yet. Add it in the Settings tab of the Members sheet (coach_pin).';
+    if(r.error==='locked') return 'Too many wrong PINs. Locked for '+(r.minutes||15)+' minutes.';
+    if(r.error==='bad_pin') return 'Wrong PIN. '+r.left+(r.left===1?' try':' tries')+' left.';
+    return 'Could not load the roster. Check your signal and try again.';
+  }
+  function api(body){
+    return fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)})
+      .then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); });
+  }
+  function render(r){
+    $('r-date').textContent='Today · '+(r.date||'');
+    $('r-updated').textContent='Updated '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+    var list=$('r-list'); list.innerHTML='';
+    $('r-none').classList.toggle('hidden',r.classes.length>0);
+    r.classes.forEach(function(c){
+      var card=document.createElement('div'); card.className='cls-card'+(c.open?'':' closed');
+      var top=document.createElement('div'); top.className='cls-top';
+      var t=document.createElement('span'); t.className='cls-time'; t.textContent=c.start;
+      var meta=document.createElement('span'); meta.className='cls-meta'; meta.textContent=(c.end?'until '+c.end:'')+(c.coach?' · '+c.coach:'')+(c.open?'':' · started');
+      top.appendChild(t); top.appendChild(meta);
+      var n=document.createElement('div'); n.className='cls-name'; n.textContent=c.cls;
+      var cnt=document.createElement('div');
+      cnt.innerHTML='<span class="count"></span> <span class="cls-meta"></span>';
+      cnt.firstChild.textContent=c.count; cnt.lastChild.textContent=(c.count===1?'member coming':'members coming')+' · '+c.arrived+' arrived';
+      card.appendChild(top); card.appendChild(n); card.appendChild(cnt);
+      if(c.going.length){
+        var ul=document.createElement('ul'); ul.className='names';
+        c.going.forEach(function(g){
+          var li=document.createElement('li'); if(g.arrived) li.className='ok';
+          var a=document.createElement('span'); a.textContent=g.name;
+          var b=document.createElement('span'); b.textContent=g.arrived?'✓ here':'coming';
+          li.appendChild(a); li.appendChild(b); ul.appendChild(li);
+        });
+        card.appendChild(ul);
+      }
+      list.appendChild(card);
+    });
+  }
+  function load(first){
+    var btn=first?$('btn-pin'):$('btn-refresh'); btn.disabled=true;
+    return api({action:'coach',pin:pin}).then(function(r){
+      btn.disabled=false;
+      if(!r.ok){ if(first){ err($('err-pin'),why(r)); pin=''; } else err($('err-roster'),why(r)); return; }
+      err($('err-roster')); render(r); show('view-roster');
+      clearInterval(timer); timer=setInterval(function(){ load(false); },60000);
+    }).catch(function(){ btn.disabled=false; err(first?$('err-pin'):$('err-roster'),why({})); });
+  }
+  $('k-pin').addEventListener('input',function(){var v=this.value.replace(/\D/g,'').slice(0,8); if(v!==this.value) this.value=v;});
+  $('pin-form').addEventListener('submit',function(e){
+    e.preventDefault(); err($('err-pin'));
+    if(!API){ err($('err-pin'),'Not connected right now.'); return; }
+    pin=$('k-pin').value; if(!pin){ err($('err-pin'),'Enter the coach PIN.'); return; }
+    load(true);
+  });
+  $('btn-refresh').addEventListener('click',function(){ load(false); });
+  $('btn-lock').addEventListener('click',function(){ clearInterval(timer); pin=''; $('k-pin').value=''; show('view-pin'); });
+  show('view-pin');
+})();
+</script>
+</body>
+</html>

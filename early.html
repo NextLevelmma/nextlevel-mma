@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Early check-in | Next Level MMA</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0F0F0F">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{--bg:#0F0F0F;--surface:#171717;--line:#2A2A2A;--text:#F3F1EC;--muted:#B9B5AC;--dim:#A8A49C;--accent:#FF5A1F;--ink:#0F0F0F;--display:Anton,Impact,"Arial Narrow",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,sans-serif;line-height:1.5;display:flex;flex-direction:column}
+a{color:var(--text)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem 1.25rem;border-bottom:1px solid #262626}
+.logo{display:flex;align-items:center;gap:.625rem;text-decoration:none}
+.logo-mark{width:36px;height:36px;display:flex;align-items:center;justify-content:center;background:var(--accent);color:var(--ink);font-family:var(--display);font-size:1.125rem}
+.logo-word{font-family:var(--display);font-size:1.25rem;letter-spacing:.04em}
+.clock{font-size:.875rem;color:var(--dim);font-variant-numeric:tabular-nums}
+main{flex:1;display:flex;align-items:flex-start;justify-content:center;padding:2rem 1.25rem 3rem}
+.card{width:100%;max-width:440px;display:flex;flex-direction:column;gap:1.125rem}
+.eyebrow{margin:0;font-size:.75rem;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--accent)}
+h1{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(2.75rem,12vw,3.75rem);line-height:.95;text-transform:uppercase}
+.sub{margin:0;color:var(--muted)}
+.field{display:flex;flex-direction:column;gap:.375rem}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
+label{font-size:.875rem;font-weight:600}
+label small{font-weight:400;color:var(--dim)}
+input[type=text],input[type=tel],input[type=email],input[type=password],select{background:var(--surface);border:1px solid #3A3835;color:var(--text);padding:.875rem 1rem;font-size:1.0625rem;min-height:52px;font-family:inherit;width:100%;border-radius:0}
+input.big{font-size:1.5rem;letter-spacing:.04em;text-align:center;min-height:64px}
+.check{display:flex;align-items:center;gap:.625rem;font-size:.9375rem;color:var(--muted);min-height:44px}
+.check input{width:22px;height:22px;accent-color:var(--accent)}
+.btn{text-decoration:none;display:flex;align-items:center;justify-content:center;gap:.625rem;width:100%;min-height:64px;padding:1rem 1.5rem;background:var(--accent);color:var(--ink);border:none;font-family:var(--display);font-size:1.75rem;letter-spacing:.05em;text-transform:uppercase;cursor:pointer}
+.btn.secondary{background:transparent;color:var(--text);border:1.5px solid #4A4743;font-size:1.25rem;min-height:56px}
+.btn:disabled{opacity:.6;cursor:wait}
+.link-btn{background:none;border:none;color:var(--muted);font:inherit;font-size:.9375rem;text-decoration:underline;cursor:pointer;padding:.75rem 0;min-height:44px;align-self:center}
+.welcome{background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--accent);padding:1.25rem}
+.welcome strong{display:block;font-family:var(--display);font-weight:400;font-size:2rem;line-height:1.1;text-transform:uppercase}
+.welcome span{color:var(--dim);font-size:.875rem}
+.done{text-align:center;align-items:center}
+.done-icon{width:96px;height:96px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center}
+.done-icon.already{background:#3A3835}
+.done-icon.already svg{stroke:#F3F1EC}
+.done .time{font-family:var(--display);font-size:2.25rem;line-height:1;color:var(--accent)}
+.note{background:#1E1A12;border:1px solid #5A4A1E;color:#F4E3B5;padding:.875rem 1rem;font-size:.9375rem}
+.error{background:#2A1410;border:1px solid #7A2E15;color:#FFD2C2;padding:.875rem 1rem;font-size:.9375rem}
+.pick-list{display:flex;flex-direction:column;gap:.625rem}
+.pick{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:.5rem .875rem;background:var(--surface);border:1px solid var(--line);padding:.875rem 1rem}
+.pick.on{border-color:var(--accent);box-shadow:inset 4px 0 0 var(--accent)}
+.pick input[type=checkbox]{width:26px;height:26px;accent-color:var(--accent);margin:0}
+.pick .who{font-family:var(--display);font-size:1.5rem;line-height:1.1;text-transform:uppercase;cursor:pointer}
+.pick select{grid-column:2;min-height:44px;font-size:1rem;padding:.5rem .75rem}
+.phone-line{color:var(--dim);font-size:.875rem;margin:0}
+.pin{font-size:2rem;letter-spacing:.6em;text-align:center;min-height:64px;padding-left:1.6rem}
+.actions{display:flex;flex-direction:column;gap:.75rem}
+.cls-card{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);padding:1rem 1.125rem;display:flex;flex-direction:column;gap:.5rem}
+.cls-card.closed{border-left-color:#3A3835;opacity:.6}
+.cls-card.going{border-color:var(--accent)}
+.cls-top{display:flex;justify-content:space-between;align-items:baseline;gap:.75rem}
+.cls-time{font-family:var(--display);font-size:1.75rem;line-height:1;color:var(--accent)}
+.cls-name{font-family:var(--display);font-size:1.5rem;line-height:1.1;text-transform:uppercase}
+.cls-meta{color:var(--dim);font-size:.875rem}
+.cls-card .btn{min-height:52px;font-size:1.25rem}
+.who-row{display:flex;flex-wrap:wrap;gap:.5rem}
+.chip{display:inline-flex;align-items:center;gap:.5rem;background:var(--surface);border:1px solid #3A3835;padding:.5rem .875rem;min-height:44px;cursor:pointer;font-weight:600}
+.chip input{width:20px;height:20px;accent-color:var(--accent);margin:0}
+.badge{display:inline-block;background:var(--accent);color:var(--ink);font-weight:700;font-size:.75rem;padding:.15rem .5rem;letter-spacing:.04em;text-transform:uppercase}
+.count{font-family:var(--display);font-size:3rem;line-height:1}
+.names{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:.25rem}
+.names li{display:flex;justify-content:space-between;border-bottom:1px solid #262626;padding:.375rem 0}
+.names li.ok span:last-child{color:#7BD88F;font-weight:700}
+.hidden{display:none!important}
+.hp{position:absolute;left:-9999px}
+footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
+</style>
+</head>
+<body>
+<header>
+  <a href="/" class="logo"><span class="logo-mark" aria-hidden="true">NL</span><span class="logo-word">NEXT LEVEL MMA</span></a>
+  <span class="clock" id="clock"></span>
+</header>
+
+<main>
+  <!-- A: phone + PIN -->
+  <section class="card hidden" id="view-login">
+    <p class="eyebrow">Early check-in</p>
+    <h1>Coming today?</h1>
+    <p class="sub">Let the coach know you're coming to a class today. You still check in at the door when you arrive.</p>
+    <form id="login-form" novalidate>
+      <div class="field"><label for="l-phone">Phone number</label>
+        <input class="big" type="tel" id="l-phone" autocomplete="tel" inputmode="tel" placeholder="(555) 555-5555" required></div>
+      <div class="field" style="margin-top:1rem"><label for="l-pin">PIN</label>
+        <input class="pin" type="password" id="l-pin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="••••" required></div>
+      <label class="check" style="margin-top:.5rem"><input type="checkbox" id="l-remember"> Remember my number on this phone</label>
+      <div class="error hidden" id="err-login" role="alert" style="margin-top:1rem"></div>
+      <button type="submit" class="btn" id="btn-login" style="margin-top:1rem">See today's classes</button>
+    </form>
+    <a class="link-btn" href="/register">Not a member yet? Register</a>
+  </section>
+
+  <!-- B: today's classes -->
+  <section class="card hidden" id="view-classes">
+    <p class="eyebrow" id="c-date">Today</p>
+    <h1>Today's classes</h1>
+    <div id="c-who-wrap" class="hidden">
+      <p class="sub" style="margin-bottom:.5rem">Who's coming?</p>
+      <div class="who-row" id="c-who"></div>
+    </div>
+    <div class="note hidden" id="c-ok" role="status" aria-live="polite"></div>
+    <div class="error hidden" id="err-classes" role="alert"></div>
+    <div class="actions" id="c-list"></div>
+    <p class="sub hidden" id="c-none">No classes on the schedule today.</p>
+    <p class="sub" style="font-size:.875rem">You can check in early until the class starts. Plans changed? Tap <b>Cancel</b> so the coach has the right count.</p>
+    <button type="button" class="link-btn" id="btn-out">Done · Use a different number</button>
+  </section>
+
+  <!-- C: status messages -->
+  <section class="card hidden" id="view-status">
+    <p class="eyebrow" id="st-eyebrow"></p>
+    <h1 id="st-title"></h1>
+    <p class="sub" id="st-text"></p>
+    <a class="btn hidden" id="st-link" href="/register"></a>
+    <button type="button" class="btn secondary" id="st-back">Back</button>
+  </section>
+</main>
+
+<footer>Next Level MMA · Early check-in tells the coach who's coming.</footer>
+
+<script src="/cms-config.js"></script>
+<script>
+(function(){
+  var API=((window.NLMMA_CMS||{}).checkinUrl||'').trim();
+  if(!/^https:\/\/script\.google\.com\//.test(API)) API='';
+  var KEY='nlmma_phone';
+  var $=function(id){return document.getElementById(id)};
+  var VIEWS=['view-login','view-classes','view-status'];
+  var cur={phone:'',pin:'',members:[],classes:[],rsvps:{},sel:{}};
+  var FAIL='That did not go through. Check your signal and try again.';
+
+  function store(k,v){try{ if(v===null) localStorage.removeItem(k); else localStorage.setItem(k,JSON.stringify(v)); }catch(e){}}
+  function load(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
+  function fmt(d){return d.toLocaleString([], {weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}
+  function digits(p){var d=String(p||'').replace(/\D/g,''); if(d.length===11&&d[0]==='1') d=d.slice(1); return d}
+  function pretty(d){return d.length===10?'('+d.slice(0,3)+') '+d.slice(3,6)+'-'+d.slice(6):d}
+  function show(id){VIEWS.forEach(function(v){$(v).classList.toggle('hidden',v!==id)}); window.scrollTo(0,0)}
+  function err(box,msg){ if(!msg){box.classList.add('hidden');return} box.textContent=msg; box.classList.remove('hidden') }
+  function tick(){$('clock').textContent=fmt(new Date())} tick(); setInterval(tick,30000);
+  function joinNames(a){return a.length<2?(a[0]||''):a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
+  function api(body){
+    return fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)})
+      .then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); });
+  }
+  function pinError(r){
+    if(r.error==='locked') return 'Too many wrong PINs. This number is locked for '+(r.minutes||15)+' minutes.';
+    if(r.error==='bad_pin') return 'Wrong PIN. '+r.left+(r.left===1?' try':' tries')+' left.';
+    if(r.error==='busy') return 'Busy right now. Wait a moment and try again.';
+    if(r.error==='class_started') return 'That class has already started. Just check in at the door.';
+    if(r.error==='no_class') return 'That class is no longer on today’s schedule. Refresh and try again.';
+    if(r.error==='not_approved') return 'Only approved members can check in early. Please see a coach.';
+    return FAIL;
+  }
+  $('l-pin').addEventListener('input',function(){var v=this.value.replace(/\D/g,'').slice(0,4); if(v!==this.value) this.value=v;});
+
+  function status(kind,list){
+    var a=$('st-link'); a.classList.add('hidden');
+    if(kind==='notfound'){
+      $('st-eyebrow').textContent='Not registered'; $('st-title').textContent='Register first';
+      $('st-text').textContent='We don’t have phone '+pretty(cur.phone)+' yet. Register once, a coach approves you, then you can check in.';
+      a.href='/register?phone='+cur.phone; a.textContent='Register now'; a.classList.remove('hidden');
+    } else if(kind==='pending'){
+      $('st-eyebrow').textContent='Waiting for approval'; $('st-title').textContent='Almost there';
+      $('st-text').textContent=(list&&list.length?joinNames(list)+(list.length>1?' are':' is')+' registered':'Your registration is in')+' and waiting for a coach to approve it.';
+    } else if(kind==='needspin'){
+      $('st-eyebrow').textContent='One-time step'; $('st-title').textContent='Create your PIN';
+      $('st-text').textContent='This number doesn’t have a PIN yet. Create it on the Check in page first, then come back.';
+      a.href='/checkin'; a.textContent='Go to Check in'; a.classList.remove('hidden');
+    } else {
+      $('st-eyebrow').textContent='Not active'; $('st-title').textContent='See a coach';
+      $('st-text').textContent='This number is not active. Please talk to a coach.';
+    }
+    show('view-status');
+  }
+
+  /* ----- today's classes ----- */
+  function selectedKeys(){ return cur.members.filter(function(m){return cur.sel[m.key]}).map(function(m){return m.key}); }
+  function nameOf(k){ var m=cur.members.filter(function(x){return x.key===k})[0]; return m?m.display:k; }
+  function render(){
+    var who=$('c-who'); who.innerHTML='';
+    $('c-who-wrap').classList.toggle('hidden',cur.members.length<2);
+    cur.members.forEach(function(m,i){
+      var l=document.createElement('label'); l.className='chip';
+      var cb=document.createElement('input'); cb.type='checkbox'; cb.checked=!!cur.sel[m.key];
+      cb.addEventListener('change',function(){cur.sel[m.key]=cb.checked; render();});
+      l.appendChild(cb); l.appendChild(document.createTextNode(m.display)); who.appendChild(l);
+    });
+    var list=$('c-list'); list.innerHTML='';
+    $('c-none').classList.toggle('hidden',cur.classes.length>0);
+    var keys=selectedKeys();
+    cur.classes.forEach(function(c){
+      var going=cur.rsvps[c.id]||[];
+      var mine=cur.members.filter(function(m){return going.indexOf(m.key)>-1}).map(function(m){return m.display});
+      var allIn=keys.length>0&&keys.every(function(k){return going.indexOf(k)>-1});
+      var card=document.createElement('div'); card.className='cls-card'+(c.open?'':' closed')+(mine.length?' going':'');
+      var top=document.createElement('div'); top.className='cls-top';
+      var t=document.createElement('span'); t.className='cls-time'; t.textContent=c.start;
+      var meta=document.createElement('span'); meta.className='cls-meta'; meta.textContent=(c.end?'until '+c.end:'')+(c.coach?' · '+c.coach:'');
+      top.appendChild(t); top.appendChild(meta);
+      var n=document.createElement('div'); n.className='cls-name'; n.textContent=c.cls;
+      card.appendChild(top); card.appendChild(n);
+      if(mine.length){ var b=document.createElement('div'); b.innerHTML='<span class="badge">Coming</span> '; b.appendChild(document.createTextNode(joinNames(mine))); card.appendChild(b); }
+      var btn=document.createElement('button'); btn.type='button';
+      if(!c.open){ btn.className='btn secondary'; btn.disabled=true; btn.textContent='Started'; }
+      else if(allIn){ btn.className='btn secondary'; btn.textContent='Cancel'; btn.addEventListener('click',function(){send(c,true,btn)}); }
+      else { btn.className='btn'; btn.textContent="I'm coming"; btn.disabled=!keys.length; btn.addEventListener('click',function(){send(c,false,btn)}); }
+      card.appendChild(btn); list.appendChild(card);
+    });
+  }
+  function send(c,cancel,btn){
+    var keys=selectedKeys(); if(!keys.length) return;
+    if(cancel){ var going=cur.rsvps[c.id]||[]; keys=keys.filter(function(k){return going.indexOf(k)>-1}); }
+    err($('err-classes')); $('c-ok').classList.add('hidden'); btn.disabled=true;
+    api({action:'rsvp',phone:cur.phone,pin:cur.pin,class_id:c.id,items:keys,cancel:cancel}).then(function(r){
+      if(!r.ok){ btn.disabled=false; err($('err-classes'),pinError(r)); return; }
+      cur.classes=r.classes||cur.classes; cur.rsvps=r.rsvps||{};
+      var names=joinNames(keys.map(nameOf));
+      $('c-ok').textContent=cancel?names+' cancelled for '+c.cls+' at '+c.start+'.':
+        'See you at '+c.start+'! '+names+(keys.length>1?' are':' is')+' on the list for '+c.cls+'. Remember to check in at the door.';
+      $('c-ok').classList.remove('hidden');
+      render();
+    }).catch(function(){ btn.disabled=false; err($('err-classes'),FAIL); });
+  }
+
+  /* ----- login ----- */
+  $('login-form').addEventListener('submit',function(e){
+    e.preventDefault();
+    var d=digits($('l-phone').value), pin=$('l-pin').value, btn=$('btn-login'); err($('err-login'));
+    if(d.length!==10){err($('err-login'),'Enter a 10-digit phone number.');return}
+    if(!/^\d{4}$/.test(pin)){err($('err-login'),'Enter your 4-digit PIN.');return}
+    if(!API){err($('err-login'),'Early check-in is not connected right now. Please tell a coach.');return}
+    cur.phone=d; cur.pin=pin; btn.disabled=true;
+    api({action:'lookup',phone:d,pin:pin,today:true}).then(function(r){
+      btn.disabled=false;
+      if(!r.ok){ err($('err-login'),pinError(r)); if(r.error==='bad_pin'){$('l-pin').value='';$('l-pin').focus();} return; }
+      if(!r.found) return status('notfound');
+      if(r.needs_pin) return status('needspin');
+      if(r.status==='inactive') return status('inactive');
+      if(r.status==='pending') return status('pending',r.pending);
+      if($('l-remember').checked) store(KEY,d);
+      cur.members=r.members; cur.classes=r.classes||[]; cur.rsvps=r.rsvps||{}; cur.sel={};
+      if(cur.members.length===1) cur.sel[cur.members[0].key]=true;
+      $('c-date').textContent='Today · '+new Date().toLocaleDateString([], {weekday:'long',month:'short',day:'numeric'});
+      err($('err-classes')); $('c-ok').classList.add('hidden');
+      render(); show('view-classes');
+    }).catch(function(){btn.disabled=false;err($('err-login'),FAIL)});
+  });
+
+  function restart(){
+    cur={phone:'',pin:'',members:[],classes:[],rsvps:{},sel:{}};
+    var saved=load(KEY);
+    $('l-phone').value=saved?pretty(saved):''; $('l-pin').value=''; $('l-remember').checked=!!saved;
+    err($('err-login')); show('view-login');
+  }
+  $('btn-out').addEventListener('click',restart);
+  $('st-back').addEventListener('click',restart);
+  $('l-remember').addEventListener('change',function(){ if(!this.checked) store(KEY,null); });
+  restart();
+})();
+</script>
+</body>
+</html>

@@ -43,6 +43,7 @@ code{background:#262626;padding:.1rem .35rem;font-size:.875rem}
     <a class="tile" id="members-link" href="#"><b>Members, approvals &amp; attendance →</b><span>Approve new registrations, see the member list and every check-in (private Google Sheet).</span></a>
     <a class="tile" href="https://app.netlify.com/projects/splendid-dragon-72f04e/forms" target="_blank" rel="noopener"><b>Trial sign-ups →</b><span>Who booked a trial (Netlify). Check-in backup log is here too.</span></a>
     <a class="tile" href="/" target="_blank" rel="noopener"><b>View the live site →</b><span>nextlevel-mma.com</span></a>
+    <a class="tile" href="/coach" target="_blank" rel="noopener"><b>Coach roster →</b><span>Who's coming to today's classes (early check-ins) and who has arrived. Needs the coach PIN.</span></a>
     <a class="tile" href="/checkin-poster.html" target="_blank" rel="noopener"><b>Print check-in sign →</b><span>QR code sign for the front door.</span></a>
   </div>
 
@@ -54,6 +55,14 @@ code{background:#262626;padding:.1rem .35rem;font-size:.875rem}
       <li>Change <b>status</b> (column J) to <b>Approved</b> (green) or <b>Rejected</b> (red). They can check in right away.</li>
       <li><b>Forgot PIN:</b> clear the hidden <b>pin_hash</b> cells (column K) for that phone. They create a new PIN at the next check-in.</li>
       <li><b>Pause a member:</b> set <b>active</b> (column H) to FALSE.</li>
+    </ol>
+  </div>
+  <div class="box">
+    <h2>Class schedule &amp; early check-in</h2>
+    <ol>
+      <li>Members tap <b>Check in early</b> at <b>nextlevel-mma.com/early</b> on the day of class, until it starts. They still check in at the door.</li>
+      <li>The schedule lives in the <b>Schedule</b> tab: day (e.g. <code>Mon, Wed</code>), start, end, class, coach, active (TRUE/FALSE).</li>
+      <li>Coaches open <b>nextlevel-mma.com/coach</b> with the PIN from the <b>Settings</b> tab (<code>coach_pin</code>).</li>
     </ol>
   </div>
   <div class="box">
