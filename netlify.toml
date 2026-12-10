@@ -34,3 +34,16 @@
   to = "/staff"
   status = 301
   force = true
+
+# Admin page now lives in the staff dashboard (Tools tab, admin PIN)
+[[redirects]]
+  from = "/admin"
+  to = "/staff"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/admin.html"
+  to = "/staff"
+  status = 301
+  force = true

@@ -7,7 +7,6 @@ Static site. Every push to `main` deploys automatically (Netlify project `nextle
 | `index.html` | Landing page |
 | `register.html` | Member registration (saved as **Pending** until the admin approves) |
 | `checkin.html` | Check-in with phone + 4-digit PIN (approved members only) |
-| `admin.html` | Admin links + how to approve members |
 | `checkin-poster.html`, `checkin-qr.svg` | Printable QR sign for the front door |
 | `cms.js`, `cms-config.js` | Mini-CMS: page text comes from the published **NLMMA Content** sheet; also holds the check-in script URL |
 | `apps-script/Code.gs` | Backend (Google Apps Script v5) bound to the **NLMMA Members** sheet. Not served on the site. |

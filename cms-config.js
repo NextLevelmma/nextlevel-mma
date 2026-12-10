@@ -1,4 +1,4 @@
-/* Paste your two Google Sheet links below, keep the quotes, then re-upload the site.
+/* Site settings (edit in GitHub; Netlify redeploys automatically).
    csvUrl : File > Share > Publish to web > (Entire document, CSV) > Publish > copy the link
    editUrl: the normal link in your browser bar while editing the sheet            */
 window.NLMMA_CMS = {
