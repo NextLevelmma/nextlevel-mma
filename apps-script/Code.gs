@@ -1,5 +1,5 @@
 /**
- * Next Level MMA — Member registration + check-in + early check-in backend (Google Apps Script)  v6
+ * Next Level MMA — Member registration + check-in + early check-in + trial bookings backend (Google Apps Script)  v7
  * Lives in: NLMMA Members sheet > Extensions > Apps Script > Code.gs   (source of truth: GitHub apps-script/Code.gs)
  * To update: paste this file, Save, then Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy
  *            (keeps the same /exec URL).
@@ -24,6 +24,10 @@
  *   Members check in early on the day of class, until the class starts. They still check in at the door;
  *   that marks their RSVP "arrived" so the coach sees who showed up.
  *
+ * v7 adds TRIALS: every "Book a trial class" form on the homepage is also saved here
+ *   Trials   — timestamp | date | name | email | phone | program | experience | status | notes
+ *   status dropdown: New → Contacted → Booked → Attended → Joined (or No-show / Not interested)
+ *
  * Rows from v4 (no status) count as Approved. Run setup() once after updating to fill them in and add the dropdown.
  */
 
@@ -46,6 +50,9 @@ var SETTINGS = 'Settings';
 var SCHEDULE_HEADERS = ['day', 'start', 'end', 'class', 'coach', 'active'];
 var RSVP_HEADERS = ['timestamp', 'date', 'class_id', 'class', 'start', 'phone', 'name', 'status', 'arrived'];
 var SETTINGS_HEADERS = ['key', 'value', 'notes'];
+var TRIALS = 'Trials';
+var TRIAL_HEADERS = ['timestamp', 'date', 'name', 'email', 'phone', 'program', 'experience', 'status', 'notes'];
+var TRIAL_STATUSES = ['New', 'Contacted', 'Booked', 'Attended', 'Joined', 'No-show', 'Not interested'];
 
 function doPost(e) {
   try {
@@ -57,6 +64,7 @@ function doPost(e) {
     if (req.action === 'register') return json(register(req));
     if (req.action === 'rsvp') return json(rsvp(req));
     if (req.action === 'coach') return json(coach(req));
+    if (req.action === 'trial') return json(trial(req));
     return json({ ok: false, error: 'unknown_action' });
   } catch (err) {
     return json({ ok: false, error: 'server_error' });
@@ -64,7 +72,7 @@ function doPost(e) {
 }
 
 function doGet() {
-  return json({ ok: true, service: 'Next Level MMA check-in', version: 6 });
+  return json({ ok: true, service: 'Next Level MMA check-in', version: 7 });
 }
 
 /* ---------- actions ---------- */
@@ -229,6 +237,40 @@ function register(req) {
   }
   notifyAdmin(first + ' ' + last, phone, clean(req.program, 60), clean(req.parent, 60));
   return { ok: true, status: 'pending', display: display({ first_name: first, last_name: last }) };
+}
+
+/* ---------- trial bookings ---------- */
+
+/** { name, email, phone, program, experience } from the homepage trial form. */
+function trial(req) {
+  if (!rateOk('tr', MAX_REGISTERS_PER_HOUR, 3600)) return { ok: false, error: 'busy' };
+  var name = clean(req.name, 80), email = clean(req.email, 100);
+  if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: 'missing' };
+  var phone = normPhone(req.phone);
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
+    var sh = sheet(TRIALS, TRIAL_HEADERS);
+    // Same email in the last 10 minutes = a double tap, keep one row.
+    var last = sh.getLastRow();
+    if (last >= 2) {
+      var n = Math.min(50, last - 1);
+      var recent = sh.getRange(last - n + 1, 1, n, 4).getValues();
+      var cutoff = Date.now() - 10 * 60000;
+      for (var i = 0; i < recent.length; i++) {
+        if (recent[i][0] instanceof Date && recent[i][0].getTime() >= cutoff &&
+            String(recent[i][3]).toLowerCase() === email.toLowerCase()) return { ok: true, duplicate: true };
+      }
+    }
+    var now = new Date();
+    sh.appendRow([now, Utilities.formatDate(now, tz, 'yyyy-MM-dd'), name, email,
+                  phone.length === 10 ? prettyPhone(phone) : clean(req.phone, 30),
+                  clean(req.program, 60), clean(req.experience, 60), 'New', '']);
+  } finally {
+    lock.releaseLock();
+  }
+  return { ok: true };
 }
 
 /* ---------- early check-in (RSVP) ---------- */
@@ -635,5 +677,12 @@ function setup() {
     st.getRange('B:B').setNumberFormat('@'); // keep a PIN like 0123 as typed
     st.appendRow(['coach_pin', '', 'PIN for nextlevel-mma.com/coach (digits only). Share only with coaches.']);
   }
+  // v7: trial bookings
+  var tr = sheet(TRIALS, TRIAL_HEADERS);
+  var trMax = tr.getMaxRows();
+  tr.getRange(2, 8, trMax - 1, 1).setDataValidation(
+    SpreadsheetApp.newDataValidation().requireValueInList(TRIAL_STATUSES, true).setAllowInvalid(true).build());
+  tr.setFrozenRows(1);
+
   MailApp.getRemainingDailyQuota(); // triggers the email permission prompt now
 }
