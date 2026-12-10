@@ -219,9 +219,9 @@ footer .brand span,footer small{font-size:.875rem;color:var(--dim)}
       </div>
     </div>
     <div class="hero-photo" data-cms-img="hero_photo_url">
-      <!-- To add a photo: upload hero.jpg next to this file and uncomment the next line -->
-      <!-- <img src="hero.jpg" alt="Coach and members training on the mats at Next Level MMA"> -->
-      <span class="ph">[Hero photo]<br>Coach and members mid-drill on the mats</span>
+      <!-- Default photo. A hero_photo_url in the content sheet replaces it. -->
+      <img data-cms-photo data-default="/images/hero.jpg" src="/images/hero.jpg" srcset="/images/hero-800.jpg 800w, /images/hero.jpg 1600w" sizes="(max-width: 900px) 100vw, 50vw" width="1600" height="900" alt="Coach and kids training on the mats at Next Level MMA" fetchpriority="high">
+      <span class="ph" hidden>[Hero photo]<br>Coach and members mid-drill on the mats</span>
       <div class="badge">Now enrolling<br>founding members</div>
     </div>
   </section>

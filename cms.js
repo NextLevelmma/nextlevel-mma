@@ -63,7 +63,10 @@
           img.alt = 'Training at Next Level MMA';
           box.insertBefore(img, box.firstChild);
         }
-        img.src = v;
+        if (img.getAttribute('src') !== v) { img.removeAttribute('srcset'); img.src = v; }
+        if (ph) ph.hidden = true;
+      } else if (img && img.getAttribute('data-default')) {
+        // Empty cell: keep the photo that ships with the site
         if (ph) ph.hidden = true;
       } else {
         if (img) img.remove();
