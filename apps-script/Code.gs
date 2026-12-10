@@ -1,5 +1,5 @@
 /**
- * Next Level MMA — registration, check-in, early check-in, trials, staff dashboard + website editor backend (Google Apps Script)  v9
+ * Next Level MMA — registration, check-in, early check-in, trials, staff dashboard + website editor backend (Google Apps Script)  v10
  * Lives in: NLMMA Members sheet > Extensions > Apps Script > Code.gs   (source of truth: GitHub apps-script/Code.gs)
  * To update: paste this file, Save, then Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy
  *            (keeps the same /exec URL).
@@ -37,6 +37,8 @@
  *   with a pre-filled register link; registering with a trial's phone/email marks that trial "Joined";
  *   admin edits website content (NLMMA Content sheet) from the dashboard.
  *   Settings: content_sheet_id (the NLMMA Content sheet), site_url.
+ *
+ * v10: the Website tab can ADD fields the site uses but the content sheet doesn't have yet (admin).
  *
  * Rows from v4 (no status) count as Approved. Run setup() once after updating to fill them in and add the dropdown.
  */
@@ -86,7 +88,7 @@ function doPost(e) {
 }
 
 function doGet() {
-  return json({ ok: true, service: 'Next Level MMA check-in', version: 9 });
+  return json({ ok: true, service: 'Next Level MMA check-in', version: 10 });
 }
 
 /* ---------- actions ---------- */
@@ -522,7 +524,7 @@ function staff(req) {
  *   coach + admin: trial { row, name, status, notes }, invite_email { row, name },
  *                  member_status { row, name, status } (coach: only a Pending member, to Approved/Rejected)
  *   admin only:    member_active { row, key, active }, reset_pin { key }, schedule_active { row, cls, active },
- *                  content { changes: [{ row, key, value }] }
+ *                  content { changes: [{ row, key, value }] }, content_add { fields: [{ key, value, notes, section }] }
  */
 function staffAction(req) {
   var auth = staffRole(req.pin);
@@ -587,6 +589,25 @@ function staffAction(req) {
       if (normPhone(ash.getRange(arow, COL.phone).getValue()) !== String(req.key || '')) return { ok: false, error: 'changed' };
       ash.getRange(arow, COL.active).setValue(req.active ? true : false);
       return { ok: true };
+    }
+    if (op === 'content_add') {
+      var ash2 = contentSheet();
+      var have = {};
+      ash2.getDataRange().getValues().forEach(function (r) { have[String(r[0] || '').trim()] = true; });
+      var fields = (req.fields || []).slice(0, 50).filter(function (f) {
+        return /^[a-z][a-z0-9_]{1,40}$/.test(String(f.key || '')) && !have[f.key];
+      });
+      if (!fields.length) return { ok: true, added: 0 };
+      var rows = [], lastSec = null;
+      fields.forEach(function (f) {
+        var sec = clean(f.section, 60);
+        if (sec && sec !== lastSec) { rows.push(['SECTION', '\u2014 ' + sec + ' \u2014', '']); lastSec = sec; }
+        var v = String(f.value === undefined ? '' : f.value).replace(/\r\n/g, '\n').substring(0, 2000);
+        if (/^[=+\-@]/.test(v)) v = "'" + v;
+        rows.push([f.key, v, clean(f.notes, 300)]);
+      });
+      ash2.getRange(ash2.getLastRow() + 1, 1, rows.length, 3).setValues(rows);
+      return { ok: true, added: fields.length, content: readContent() };
     }
     if (op === 'content') {
       var csh = contentSheet();

@@ -219,6 +219,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     <div class="pane hidden" id="p-website">
       <p class="sub">Edit the text on nextlevel-mma.com. Changes show on the site within about 5 minutes (Google republishes the sheet). Leave a box empty to keep the built-in text.</p>
       <div class="error hidden" id="w-err"></div>
+      <div class="hidden" id="w-missing"></div>
       <div class="actions" id="w-list"></div>
       <div class="savebar">
         <button type="button" class="btn" id="w-save" style="flex:1;min-height:52px;font-size:1.25rem" disabled>Save changes</button>
@@ -501,10 +502,45 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
   var W={};
   function wDirty(){ return Object.keys(W).filter(function(k){ return W[k].value!==W[k].orig; }); }
   function wUpdate(){ var n=wDirty().length; $('w-save').disabled=!n; $('w-undo').disabled=!n; $('w-save').textContent=n?'Save changes ('+n+')':'Save changes'; }
+  // Fields the live site uses (data-cms / data-cms-link / data-cms-img on the homepage) but the content sheet lacks.
+  var SITE=null;
+  function siteFields(){
+    if(SITE) return Promise.resolve(SITE);
+    return fetch('/',{cache:'no-store'}).then(function(r){return r.text()}).then(function(html){
+      var doc=new DOMParser().parseFromString(html,'text/html'), out=[], seen={};
+      Array.prototype.forEach.call(doc.querySelectorAll('[data-cms],[data-cms-link],[data-cms-img]'),function(n){
+        var key=n.getAttribute('data-cms')||n.getAttribute('data-cms-link')||n.getAttribute('data-cms-img');
+        if(!key||seen[key]) return; seen[key]=1;
+        var sec=n.getAttribute('data-cms-section');
+        if(!sec){ var s=n.closest('section,header,footer,.members-bar'); var eb=s&&s.querySelector('.eyebrow'); sec=eb?eb.textContent.replace(/^\s*\d+\s*[—-]\s*/,'').trim():''; }
+        var val=n.hasAttribute('data-cms')?n.textContent.replace(/\s+\n/g,'\n').trim():'';
+        out.push({key:key,value:val,notes:n.getAttribute('data-cms-note')||'',section:sec});
+      });
+      SITE=out; return out;
+    }).catch(function(){ return []; });
+  }
+  function renderMissing(){
+    var box=$('w-missing'); box.innerHTML=''; box.classList.add('hidden');
+    if(!D||!D.content) return;
+    siteFields().then(function(all){
+      var have={}; D.content.forEach(function(f){have[f.key]=1});
+      var miss=all.filter(function(f){return !have[f.key]});
+      if(!miss.length) return;
+      var sec=el('div','web-sec'); sec.style.borderColor='var(--accent)';
+      sec.appendChild(el('h3','','New on the site \u2014 not editable yet'));
+      sec.appendChild(el('p','sub',miss.length+(miss.length>1?' fields are':' field is')+' on the website but not in the content sheet: '+miss.map(function(f){return f.key.replace(/_/g,' ')}).join(', ')+'. Add them once to edit them here. The site keeps showing its current text.'));
+      var b=el('button','btn','Add '+miss.length+' field'+(miss.length>1?'s':'')+' to the Website tab'); b.type='button';
+      b.addEventListener('click',function(){
+        act({op:'content_add',fields:miss},b,'Added. You can edit '+(miss.length>1?'them':'it')+' below.').then(function(ok){ if(ok) load(false); });
+      });
+      sec.appendChild(b); box.appendChild(sec); box.classList.remove('hidden');
+    });
+  }
   function renderWebsite(){
     var list=$('w-list'); list.innerHTML=''; W={};
     err($('w-err'),D.content_error||'');
     if(!D.content) return;
+    renderMissing();
     var bySec=[], cur=null;
     D.content.forEach(function(f){ if(!cur||cur.name!==f.section){ cur={name:f.section||'General',fields:[]}; bySec.push(cur); } cur.fields.push(f); });
     bySec.forEach(function(sec){
