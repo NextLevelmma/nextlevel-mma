@@ -160,6 +160,16 @@ footer .brand b{font-family:var(--display);font-weight:400;font-size:1.5rem;lett
 footer .brand span,footer small{font-size:.875rem;color:var(--dim)}
 .social{display:flex;flex-wrap:wrap;gap:1.5rem;font-size:.9375rem}
 .social a{text-decoration:none}
+/* Members quick bar */
+.members-bar{border-top:1px solid #262626;border-bottom:1px solid #262626;background:#141414}
+.members-bar .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:1rem 1.5rem;padding-top:1.5rem;padding-bottom:1.5rem}
+.members-bar .label{font-weight:700;letter-spacing:.18em;text-transform:uppercase;font-size:.8125rem;color:var(--accent);margin-right:auto}
+.members-bar .links{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:.75rem;flex:1 1 600px}
+.members-bar a{display:flex;flex-direction:column;gap:.125rem;border:1.5px solid #3A3835;padding:.875rem 1rem;text-decoration:none;color:var(--text)}
+.members-bar a:hover{border-color:var(--accent)}
+.members-bar a b{font-size:1rem}
+.members-bar a span{font-size:.8125rem;color:#A8A49C}
+.members-bar a.primary{border-color:var(--accent)}
 </style>
 </head>
 <body>
@@ -173,8 +183,7 @@ footer .brand span,footer small{font-size:.875rem;color:var(--dim)}
       <a href="#club">The Club</a>
       <a href="#founding">Founding Members</a>
       <a href="#faq">FAQ</a>
-      <a href="/register">Register</a>
-      <a href="/checkin">Member check-in</a>
+      <a href="#members">Members</a>
       <a href="#join" class="btn btn-primary">Book a trial class</a>
       <button type="button" class="menu-btn" id="menu-btn" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-menu">
         <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path class="mi-open" d="M4 7h16M4 12h16M4 17h16"/><path class="mi-close" d="M6 6l12 12M18 6L6 18" style="display:none"/></svg>
@@ -187,7 +196,9 @@ footer .brand span,footer small{font-size:.875rem;color:var(--dim)}
     <a href="#founding">Founding Members</a>
     <a href="#faq">FAQ</a>
     <a href="/register">Register as a member</a>
+    <a href="/early" class="mm-checkin">Early check-in →</a>
     <a href="/checkin" class="mm-checkin">Member check-in →</a>
+    <a href="/coach">Coaches</a>
     <a href="#join" class="mm-book">Book a trial class</a>
   </div>
 </header>
@@ -210,6 +221,19 @@ footer .brand span,footer small{font-size:.875rem;color:var(--dim)}
       <!-- <img src="hero.jpg" alt="Coach and members training on the mats at Next Level MMA"> -->
       <span class="ph">[Hero photo]<br>Coach and members mid-drill on the mats</span>
       <div class="badge">Now enrolling<br>founding members</div>
+    </div>
+  </section>
+
+  <!-- Members quick access -->
+  <section class="members-bar" id="members" aria-label="Members">
+    <div class="wrap">
+      <span class="label">Members</span>
+      <div class="links">
+        <a href="/early" class="primary"><b>Check in early →</b><span>Coming today? Tell the coach from home.</span></a>
+        <a href="/checkin"><b>Check in at the door →</b><span>Phone number + PIN when you arrive.</span></a>
+        <a href="/register"><b>Register →</b><span>New member? Sign up once.</span></a>
+        <a href="/coach"><b>Coaches →</b><span>Today's roster (coach PIN).</span></a>
+      </div>
     </div>
   </section>
 
@@ -340,6 +364,7 @@ footer .brand span,footer small{font-size:.875rem;color:var(--dim)}
       <a data-cms-link="tiktok_url" href="https://tiktok.com/">TikTok</a>
       <a data-cms-link="youtube_url" href="https://youtube.com/">YouTube</a>
       <a href="/checkin">Member check-in</a>
+      <a href="/coach">Coaches</a>
     </div>
     <small>© 2026 Next Level MMA. All rights reserved.</small>
   </div>
