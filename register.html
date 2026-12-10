@@ -131,6 +131,10 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
   var q=new URLSearchParams(location.search);
   var adding=q.get('add')==='1';
   if(q.get('phone')) $('r-phone').value=pretty(digits(q.get('phone')));
+  // Invite link from a trial booking: ?n=Full Name&e=email&pr=Program
+  if(q.get('n')){ var parts=q.get('n').trim().split(/\s+/); $('r-first').value=parts.shift()||''; $('r-last').value=parts.join(' '); }
+  if(q.get('e')) $('r-email').value=q.get('e');
+  if(q.get('pr')){ var sel=$('r-program'); for(var i=0;i<sel.options.length;i++) if(sel.options[i].text===q.get('pr')){ sel.selectedIndex=i; break; } }
   function familyMode(on){
     adding=on;
     $('f-eyebrow').textContent=on?'Add family member':'Become a member';

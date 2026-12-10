@@ -102,6 +102,20 @@ td select,td input[type=text]{background:var(--surface);border:1px solid #3A3835
 td input[type=text]{width:100%;min-width:160px}
 .toast{position:fixed;left:50%;bottom:1.25rem;transform:translateX(-50%);background:#F3F1EC;color:#0F0F0F;font-weight:700;padding:.75rem 1.25rem;z-index:10;max-width:90vw}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:1rem}
+.invite{display:flex;flex-wrap:wrap;gap:.375rem}
+.invite a,.invite button{text-decoration:none}
+.tag.trial{background:#1E2A3B;color:#8FC1FF;margin-left:.375rem}
+.web-sec{display:flex;flex-direction:column;gap:.75rem;background:var(--surface);border:1px solid var(--line);padding:1rem 1.125rem}
+.web-sec h3{margin:0;font-size:.8125rem;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+.web-f{display:flex;flex-direction:column;gap:.25rem}
+.web-f label{font-weight:700;font-size:.875rem}
+.web-f small{color:var(--dim);font-size:.8125rem}
+.web-f input,.web-f textarea{background:#101010;border:1px solid #3A3835;color:var(--text);font:inherit;padding:.5rem .625rem;width:100%}
+.web-f textarea{min-height:76px;resize:vertical}
+.web-f.dirty input,.web-f.dirty textarea{border-color:var(--accent)}
+#tr-body td:first-child,#a-body td:first-child,#tr-body td:nth-child(3) a{white-space:nowrap}
+.savebar .btn{width:auto}
+.savebar{position:sticky;bottom:0;background:#0F0F0F;border-top:1px solid #262626;padding:.75rem 0;display:flex;gap:.75rem;align-items:center;flex-wrap:wrap}
 .hidden{display:none!important}
 .hp{position:absolute;left:-9999px}
 footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
@@ -140,6 +154,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       <button class="tab" data-tab="trials" role="tab">Trials<span class="n" id="n-trials"></span></button>
       <button class="tab" data-tab="attendance" role="tab">Attendance</button>
       <button class="tab hidden" data-tab="schedule" role="tab" id="tab-schedule">Schedule</button>
+      <button class="tab hidden" data-tab="website" role="tab" id="tab-website">Website</button>
     </div>
     <div class="error hidden" id="err-dash" role="alert"></div>
 
@@ -167,7 +182,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
         <span id="tr-filters"></span>
       </div>
       <div class="tbl-wrap" style="margin-top:.75rem"><table>
-        <thead><tr><th>Date</th><th>Name</th><th>Contact</th><th>Program</th><th>Status</th><th>Notes</th></tr></thead>
+        <thead><tr><th>Date</th><th>Name</th><th>Contact</th><th>Program</th><th>Invite to register</th><th>Status</th><th>Notes</th></tr></thead>
         <tbody id="tr-body"></tbody></table></div>
     </div>
 
@@ -189,6 +204,18 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       <div class="tbl-wrap" style="margin-top:.75rem"><table>
         <thead><tr><th>On</th><th>Class</th><th>Day</th><th>Time</th><th>Coach</th></tr></thead>
         <tbody id="s-body"></tbody></table></div>
+    </div>
+
+    <!-- Website (admin) -->
+    <div class="pane hidden" id="p-website">
+      <p class="sub">Edit the text on nextlevel-mma.com. Changes show on the site within about 5 minutes (Google republishes the sheet). Leave a box empty to keep the built-in text.</p>
+      <div class="error hidden" id="w-err"></div>
+      <div class="actions" id="w-list"></div>
+      <div class="savebar">
+        <button type="button" class="btn" id="w-save" style="flex:1;min-height:52px;font-size:1.25rem" disabled>Save changes</button>
+        <button type="button" class="btn secondary" id="w-undo" style="flex:0 0 auto;padding:0 1.25rem;min-height:52px;font-size:1.1rem" disabled>Undo</button>
+        <a class="link-btn" href="/" target="_blank" rel="noopener">Open the site ↗</a>
+      </div>
     </div>
 
     <div class="bar">
@@ -222,6 +249,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     if(r.error==='bad_pin') return 'Wrong PIN. '+r.left+(r.left===1?' try':' tries')+' left.';
     if(r.error==='changed') return 'That row changed in the Sheet. Refreshing, then try again.';
     if(r.error==='admin_only') return 'Only the admin can do that.';
+    if(r.error==='no_email') return 'This trial has no email address. Use Text, WhatsApp or Copy.';
     return 'Could not load. Check your signal and try again.';
   }
   function api(body){
@@ -246,9 +274,10 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       $('d-title').textContent=r.role==='admin'?'Admin dashboard':'Coach dashboard';
       $('d-updated').textContent='Updated '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
       $('tab-schedule').classList.toggle('hidden',r.role!=='admin');
-      if(r.role!=='admin'&&tab==='schedule') tab='today';
+      $('tab-website').classList.toggle('hidden',r.role!=='admin');
+      if(r.role!=='admin'&&(tab==='schedule'||tab==='website')) tab='today';
       renderAll(); show('view-dash');
-      clearInterval(timer); timer=setInterval(function(){ if(tab==='today') load(false); },60000);
+      clearInterval(timer); timer=setInterval(function(){ if(tab==='today'&&!wDirty().length) load(false); },60000);
     }).catch(function(){ btn.disabled=false; err(first?$('err-pin'):$('err-dash'),why({})); });
   }
   function act(body,btn,okMsg){
@@ -263,13 +292,13 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     $('n-members').textContent=D.members.length;
     var openTr=D.trials.filter(function(t){return ['New','Contacted','Booked'].indexOf(t.status)>-1}).length;
     $('n-trials').textContent=openTr?openTr+' open':D.trials.length;
-    renderToday(); renderMembers(); renderTrials(); renderAttendance(); if(admin()) renderSchedule();
+    renderToday(); renderMembers(); renderTrials(); renderAttendance(); if(admin()){ renderSchedule(); renderWebsite(); }
     selectTab(tab);
   }
   function selectTab(name){
     tab=name;
     Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(b){b.classList.toggle('on',b.dataset.tab===name)});
-    ['today','members','trials','attendance','schedule'].forEach(function(p){$('p-'+p).classList.toggle('hidden',p!==name)});
+    ['today','members','trials','attendance','schedule','website'].forEach(function(p){$('p-'+p).classList.toggle('hidden',p!==name)});
   }
   Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(b){b.addEventListener('click',function(){selectTab(b.dataset.tab)})});
 
@@ -299,7 +328,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       var s=el('div','stat'); s.appendChild(el('b','',String(counts[x[0]]))); s.appendChild(el('span','',x[1])); st.appendChild(s); });
     filters('m-filters','m',[['pending','Pending ('+counts.pending+')'],['approved','Approved'],['paused','Paused'],['rejected','Rejected'],['all','All']],renderMembers);
     var head=$('m-head'); head.innerHTML='';
-    var hr=el('tr'); ['Name','Program','Status','Joined'].concat(admin()?['Contact','Emergency','Actions']:[]).forEach(function(h){hr.appendChild(el('th','',h))}); head.appendChild(hr);
+    var hr=el('tr'); ['Name','Program','Status','Joined'].concat(admin()?['Contact','Emergency']:[]).concat(['Actions']).forEach(function(h){hr.appendChild(el('th','',h))}); head.appendChild(hr);
     var q=$('m-q').value.trim().toLowerCase(), body=$('m-body'); body.innerHTML='';
     var rows=D.members.filter(function(m){ return (F.m==='all'||mState(m)===F.m) && (!q||(m.name+' '+m.program+' '+(m.phone||'')+' '+(m.email||'')).toLowerCase().indexOf(q)>-1); });
     rows.sort(function(a,b){return a.name.localeCompare(b.name)});
@@ -308,19 +337,21 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       var tr=el('tr',mState(m)==='paused'||m.status==='rejected'?'dim':'');
       tr.appendChild(td(m.name,m.parent?'Parent: '+m.parent:''));
       tr.appendChild(td(m.program||'—'));
-      var sc=el('td'); sc.appendChild(el('span','tag '+mState(m),mState(m))); tr.appendChild(sc);
+      var sc=el('td'); sc.appendChild(el('span','tag '+mState(m),mState(m))); if(m.from_trial) sc.appendChild(el('span','tag trial','from trial')); tr.appendChild(sc);
       tr.appendChild(td(m.joined));
+      if(admin()){ tr.appendChild(td(m.phone,m.email||'')); tr.appendChild(td(m.emergency||'\u2014')); }
+      var ac=el('td'), box=el('div','act');
+      function b(label,cls,fn){ var x=el('button','mini '+(cls||''),label); x.type='button'; x.addEventListener('click',function(){fn(x)}); box.appendChild(x); }
+      var who={row:m.row,name:m.name}; if(admin()) who.key=m.key;
+      function setStatus(st,x,msg){ var body=Object.assign({op:'member_status',status:st},who); act(body,x,msg).then(function(ok){ if(ok){ m.status=st.toLowerCase(); renderAll(); } }); }
+      if(m.status==='pending'||(admin()&&m.status!=='approved')) b('Approve','go',function(x){ setStatus('Approved',x,m.name+' approved'); });
+      if(m.status==='pending') b('Reject','',function(x){ if(!confirm('Reject '+m.name+'? They will not be able to check in.')) return; setStatus('Rejected',x,m.name+' rejected'); });
       if(admin()){
-        tr.appendChild(td(m.phone,m.email||''));
-        tr.appendChild(td(m.emergency||'—'));
-        var ac=el('td'), box=el('div','act');
-        function b(label,cls,fn){ var x=el('button','mini '+(cls||''),label); x.type='button'; x.addEventListener('click',function(){fn(x)}); box.appendChild(x); }
-        if(m.status!=='approved') b('Approve','go',function(x){ act({op:'member_status',row:m.row,key:m.key,status:'Approved'},x,m.name+' approved').then(function(ok){ if(ok){ m.status='approved'; renderAll(); } }); });
-        if(m.status==='pending') b('Reject','',function(x){ if(!confirm('Reject '+m.name+'? They will not be able to check in.')) return; act({op:'member_status',row:m.row,key:m.key,status:'Rejected'},x,m.name+' rejected').then(function(ok){ if(ok){ m.status='rejected'; renderAll(); } }); });
         if(m.status==='approved') b(m.active?'Pause':'Resume','',function(x){ act({op:'member_active',row:m.row,key:m.key,active:!m.active},x,m.name+(m.active?' paused':' active again')).then(function(ok){ if(ok){ m.active=!m.active; renderAll(); } }); });
         if(m.has_pin) b('Reset PIN','',function(x){ if(!confirm('Reset the PIN for phone '+m.phone+'? Everyone on this number creates a new PIN at their next check-in.')) return; act({op:'reset_pin',key:m.key},x,'PIN reset for '+m.phone).then(function(ok){ if(ok){ D.members.forEach(function(o){ if(o.key===m.key) o.has_pin=false; }); renderAll(); } }); });
-        ac.appendChild(box); tr.appendChild(ac);
       }
+      if(!box.children.length) box.appendChild(el('small','','\u2014'));
+      ac.appendChild(box); tr.appendChild(ac);
       body.appendChild(tr);
     });
   }
@@ -333,7 +364,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     var rows=D.trials.filter(function(t){
       var okF=F.tr==='all'||(F.tr==='open'?['New','Contacted','Booked'].indexOf(t.status)>-1:t.status===F.tr);
       return okF&&(!q||(t.name+' '+t.phone+' '+t.email+' '+t.program).toLowerCase().indexOf(q)>-1); });
-    if(!rows.length){ var tr=el('tr'), c=el('td','', 'No trial bookings here.'); c.colSpan=6; tr.appendChild(c); body.appendChild(tr); return; }
+    if(!rows.length){ var tr=el('tr'), c=el('td','', 'No trial bookings here.'); c.colSpan=7; tr.appendChild(c); body.appendChild(tr); return; }
     rows.forEach(function(t){
       var tr=el('tr',['No-show','Not interested'].indexOf(t.status)>-1?'dim':'');
       tr.appendChild(td(t.date)); tr.appendChild(td(t.name,t.experience));
@@ -341,6 +372,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       if(t.phone){ var a=el('a','',t.phone); a.href='tel:'+t.phone.replace(/[^\d+]/g,''); cc.appendChild(a); }
       if(t.email){ if(t.phone) cc.appendChild(el('br')); var e=el('a','',t.email); e.href='mailto:'+t.email; cc.appendChild(e); }
       tr.appendChild(cc); tr.appendChild(td(t.program));
+      tr.appendChild(inviteCell(t));
       var sc=el('td'), sel=el('select'); sel.setAttribute('aria-label','Status for '+t.name);
       D.trial_statuses.forEach(function(s){ var o=el('option','',s); if(s===t.status) o.selected=true; sel.appendChild(o); });
       sel.addEventListener('change',function(){ var v=sel.value; act({op:'trial',row:t.row,name:t.name,status:v},sel,t.name+': '+v).then(function(ok){ if(ok){ t.status=v; renderAll(); } else sel.value=t.status; }); });
@@ -354,6 +386,42 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     });
   }
   $('tr-q').addEventListener('input',renderTrials);
+
+  /* ----- invite a trial to register (free: your own phone / WhatsApp / Google email / copy) ----- */
+  function regLink(t){
+    var q=[['n',t.name],['e',t.email],['phone',(t.phone||'').replace(/\D/g,'').replace(/^1(?=\d{10}$)/,'')],['pr',t.program]]
+      .filter(function(x){return String(x[1]||'').trim()}).map(function(x){return x[0]+'='+encodeURIComponent(String(x[1]).trim())});
+    return (D.site_url||location.origin)+'/register'+(q.length?'?'+q.join('&'):'');
+  }
+  function inviteText(t){
+    return 'Hi '+t.name.trim().split(/\s+/)[0]+', thanks for trying Next Level MMA! To become a member, finish your sign-up here (about 1 minute): '+regLink(t);
+  }
+  function markContacted(t){
+    if(t.status!=='New') return;
+    act({op:'trial',row:t.row,name:t.name,status:'Contacted'},null,t.name+': Contacted').then(function(ok){ if(ok){ t.status='Contacted'; renderAll(); } });
+  }
+  function inviteCell(t){
+    var c=el('td'), box=el('div','invite'), digits=(t.phone||'').replace(/\D/g,''), msg=inviteText(t);
+    if(digits.length===10) digits='1'+digits;
+    if(digits.length>=11){
+      var sms=el('a','mini','Text'); sms.href='sms:+'+digits+'?&body='+encodeURIComponent(msg); sms.addEventListener('click',function(){ setTimeout(function(){markContacted(t)},500); }); box.appendChild(sms);
+      var wa=el('a','mini','WhatsApp'); wa.href='https://wa.me/'+digits+'?text='+encodeURIComponent(msg); wa.target='_blank'; wa.rel='noopener'; wa.addEventListener('click',function(){ markContacted(t); }); box.appendChild(wa);
+    }
+    if(t.email){
+      var em=el('button','mini','Email'); em.type='button';
+      em.addEventListener('click',function(){ if(!confirm('Email the sign-up link to '+t.email+' from admin@nextlevel-mma.com?')) return;
+        act({op:'invite_email',row:t.row,name:t.name},em,'Invite emailed to '+t.email).then(function(ok){ if(ok&&t.status==='New'){ t.status='Contacted'; renderAll(); } }); });
+      box.appendChild(em);
+    }
+    var cp=el('button','mini','Copy'); cp.type='button';
+    cp.addEventListener('click',function(){
+      var done=function(){ toast('Message + link copied. Paste it anywhere.'); markContacted(t); };
+      if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(msg).then(done,function(){ prompt('Copy this message:',msg); markContacted(t); });
+      else { prompt('Copy this message:',msg); markContacted(t); }
+    });
+    box.appendChild(cp);
+    c.appendChild(box); return c;
+  }
 
   /* ----- attendance ----- */
   function daysAgo(n){ var d=new Date(); d.setDate(d.getDate()-n); return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
@@ -391,6 +459,45 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     });
   }
 
+  /* ----- website content (admin) ----- */
+  var W={};
+  function wDirty(){ return Object.keys(W).filter(function(k){ return W[k].value!==W[k].orig; }); }
+  function wUpdate(){ var n=wDirty().length; $('w-save').disabled=!n; $('w-undo').disabled=!n; $('w-save').textContent=n?'Save changes ('+n+')':'Save changes'; }
+  function renderWebsite(){
+    var list=$('w-list'); list.innerHTML=''; W={};
+    err($('w-err'),D.content_error||'');
+    if(!D.content) return;
+    var bySec=[], cur=null;
+    D.content.forEach(function(f){ if(!cur||cur.name!==f.section){ cur={name:f.section||'General',fields:[]}; bySec.push(cur); } cur.fields.push(f); });
+    bySec.forEach(function(sec){
+      var box=el('div','web-sec'); box.appendChild(el('h3','',sec.name));
+      sec.fields.forEach(function(f){
+        var wrap=el('div','web-f'), id='w_'+f.row;
+        var lab=el('label','',f.key.replace(/_/g,' ')); lab.htmlFor=id; wrap.appendChild(lab);
+        var long=f.value.length>60||/text|times|hours|bio|about|credentials/.test(f.key);
+        var inp=el(long?'textarea':'input'); inp.id=id; if(!long) inp.type='text'; inp.value=f.value;
+        W[f.row]={row:f.row,key:f.key,orig:f.value,value:f.value,wrap:wrap,inp:inp};
+        inp.addEventListener('input',function(){ W[f.row].value=inp.value; wrap.classList.toggle('dirty',inp.value!==W[f.row].orig); wUpdate(); });
+        wrap.appendChild(inp); if(f.notes) wrap.appendChild(el('small','',f.notes));
+        box.appendChild(wrap);
+      });
+      list.appendChild(box);
+    });
+    wUpdate();
+  }
+  $('w-save').addEventListener('click',function(){
+    var keys=wDirty(); if(!keys.length) return;
+    var changes=keys.map(function(k){ return {row:W[k].row,key:W[k].key,value:W[k].value}; });
+    act({op:'content',changes:changes},$('w-save'),'Saved '+changes.length+' change'+(changes.length>1?'s':'')+'. Live on the site in about 5 minutes.').then(function(ok){
+      if(!ok) return;
+      keys.forEach(function(k){ W[k].orig=W[k].value; W[k].wrap.classList.remove('dirty'); });
+      D.content.forEach(function(f){ if(W[f.row]) f.value=W[f.row].value; });
+      wUpdate();
+    });
+  });
+  $('w-undo').addEventListener('click',function(){ Object.keys(W).forEach(function(k){ var w=W[k]; w.value=w.orig; w.inp.value=w.orig; w.wrap.classList.remove('dirty'); }); wUpdate(); });
+  window.addEventListener('beforeunload',function(e){ if(D&&wDirty().length){ e.preventDefault(); e.returnValue=''; } });
+
   /* ----- pin / lock ----- */
   function lock(){ clearInterval(timer); pin=''; D=null; $('k-pin').value=''; err($('err-pin')); show('view-pin'); }
   function bump(){ clearTimeout(idle); idle=setTimeout(lock,30*60000); }
@@ -402,7 +509,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     pin=$('k-pin').value; if(!pin){ err($('err-pin'),'Enter your PIN.'); return; }
     bump(); load(true);
   });
-  $('btn-refresh').addEventListener('click',function(){ load(false); });
+  $('btn-refresh').addEventListener('click',function(){ if(wDirty().length&&!confirm('You have unsaved website changes. Refresh anyway?')) return; load(false); });
   $('btn-lock').addEventListener('click',lock);
   show('view-pin');
 })();

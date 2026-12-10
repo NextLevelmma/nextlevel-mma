@@ -1,5 +1,5 @@
 /**
- * Next Level MMA — registration, check-in, early check-in, trials + STAFF DASHBOARD backend (Google Apps Script)  v8
+ * Next Level MMA — registration, check-in, early check-in, trials, staff dashboard + website editor backend (Google Apps Script)  v9
  * Lives in: NLMMA Members sheet > Extensions > Apps Script > Code.gs   (source of truth: GitHub apps-script/Code.gs)
  * To update: paste this file, Save, then Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy
  *            (keeps the same /exec URL).
@@ -33,6 +33,11 @@
  *   Coach: today's roster, member list (no contact info), attendance history, trials (can update status/notes).
  *   Admin: everything, plus approve/reject/pause members, reset a PIN, switch classes on/off.
  *
+ * v9: coaches can approve/reject new registrations; trial invites (text/WhatsApp/email/copy, all free)
+ *   with a pre-filled register link; registering with a trial's phone/email marks that trial "Joined";
+ *   admin edits website content (NLMMA Content sheet) from the dashboard.
+ *   Settings: content_sheet_id (the NLMMA Content sheet), site_url.
+ *
  * Rows from v4 (no status) count as Approved. Run setup() once after updating to fill them in and add the dropdown.
  */
 
@@ -58,6 +63,8 @@ var SETTINGS_HEADERS = ['key', 'value', 'notes'];
 var TRIALS = 'Trials';
 var TRIAL_HEADERS = ['timestamp', 'date', 'name', 'email', 'phone', 'program', 'experience', 'status', 'notes'];
 var TRIAL_STATUSES = ['New', 'Contacted', 'Booked', 'Attended', 'Joined', 'No-show', 'Not interested'];
+var DEFAULT_CONTENT_SHEET_ID = '17odMCzccRPEmNmHqn9WY1KzuVoLY6pCy0NkltpGaBEM'; // NLMMA Content (admin@nextlevel-mma.com)
+var DEFAULT_SITE_URL = 'https://nextlevel-mma.com';
 
 function doPost(e) {
   try {
@@ -79,7 +86,7 @@ function doPost(e) {
 }
 
 function doGet() {
-  return json({ ok: true, service: 'Next Level MMA check-in', version: 8 });
+  return json({ ok: true, service: 'Next Level MMA check-in', version: 9 });
 }
 
 /* ---------- actions ---------- */
@@ -238,6 +245,9 @@ function register(req) {
       "'" + phone, first, last, clean(req.program, 60), '', clean(req.parent, 60), today, true, 'Registered online',
       'Pending', hash, email, emergency, 'Accepted ' + Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd h:mm a')
     ];
+    var fromTrial = false;
+    try { fromTrial = markTrialJoined(phone, email); } catch (e) {}
+    if (fromTrial) newRow[8] = 'Registered online (from trial)';
     sheet(MEMBERS, MEMBER_HEADERS).appendRow(newRow);
   } finally {
     lock.releaseLock();
@@ -282,6 +292,54 @@ function trial(req) {
     lock.releaseLock();
   }
   return { ok: true };
+}
+
+/* ---------- trial → member ---------- */
+
+function siteUrl() { return String(settingValue('site_url') || DEFAULT_SITE_URL).replace(/\/+$/, ''); }
+
+/** Personal register link with name / email / phone / program filled in. */
+function registerLink(name, email, phone, program) {
+  var q = [['n', name], ['e', email], ['phone', normPhone(phone)], ['pr', program]]
+    .filter(function (x) { return String(x[1] || '').trim(); })
+    .map(function (x) { return x[0] + '=' + encodeURIComponent(String(x[1]).trim()); });
+  return siteUrl() + '/register' + (q.length ? '?' + q.join('&') : '');
+}
+
+/** A new registration whose phone or email matches a trial booking: mark the trial Joined. */
+function markTrialJoined(phone, email) {
+  var sh = sheet(TRIALS, TRIAL_HEADERS);
+  var rows = sh.getDataRange().getValues();
+  var found = false;
+  email = String(email || '').toLowerCase();
+  for (var i = 1; i < rows.length; i++) {
+    var r = rows[i];
+    var match = (phone && normPhone(r[4]) === phone) || (email && String(r[3]).toLowerCase() === email);
+    if (!match) continue;
+    found = true;
+    if (String(r[7]) !== 'Joined') sh.getRange(i + 1, 8).setValue('Joined');
+  }
+  return found;
+}
+
+/* ---------- website content (NLMMA Content sheet) ---------- */
+
+function contentSheet() {
+  var id = String(settingValue('content_sheet_id') || DEFAULT_CONTENT_SHEET_ID).trim();
+  return SpreadsheetApp.openById(id).getSheets()[0];
+}
+
+/** Rows of the content sheet: { row, key, value, notes, section }. SECTION rows become headings. */
+function readContent() {
+  var rows = contentSheet().getDataRange().getValues();
+  var out = [], section = '';
+  for (var i = 1; i < rows.length; i++) {
+    var key = String(rows[i][0] || '').trim();
+    if (!key) continue;
+    if (key === 'SECTION') { section = String(rows[i][1] || '').replace(/^[\s—-]+|[\s—-]+$/g, ''); continue; }
+    out.push({ row: i + 1, key: key, value: String(rows[i][1] === undefined ? '' : rows[i][1]), notes: String(rows[i][2] || ''), section: section });
+  }
+  return out;
 }
 
 /* ---------- early check-in (RSVP) ---------- */
@@ -407,7 +465,8 @@ function staff(req) {
     MEMBER_HEADERS.forEach(function (h, j) { o[h] = r[j]; });
     if (!String(o.first_name || '').trim()) continue;
     var m = { row: i + 1, name: fullName(o), program: String(o.program || ''), parent: String(o.parent_name || ''),
-              status: statusOf(o), active: isActive(o), joined: fmt(o.joined, 'yyyy-MM-dd') };
+              status: statusOf(o), active: isActive(o), joined: fmt(o.joined, 'yyyy-MM-dd'),
+              from_trial: String(o.notes || '').indexOf('from trial') > -1 };
     if (admin) {
       m.phone = prettyPhone(normPhone(o.phone)); m.key = normPhone(o.phone);
       m.email = String(o.email || ''); m.emergency = String(o.emergency_contact || '');
@@ -441,7 +500,7 @@ function staff(req) {
   }
 
   var out = { ok: true, role: auth.role, roster: todayRoster(), members: members, attendance: attendance,
-              trials: trials, trial_statuses: TRIAL_STATUSES };
+              trials: trials, trial_statuses: TRIAL_STATUSES, site_url: siteUrl() };
   if (admin) {
     var schedule = [];
     var srows = sheet(SCHEDULE, SCHEDULE_HEADERS).getDataRange().getValues();
@@ -452,6 +511,7 @@ function staff(req) {
                       cls: String(c[3]), coach: String(c[4] || ''), active: String(c[5]).toUpperCase() === 'TRUE' || c[5] === true });
     }
     out.schedule = schedule;
+    try { out.content = readContent(); } catch (e) { out.content_error = 'Could not open the NLMMA Content sheet. Check content_sheet_id in Settings.'; }
   }
   return out;
 }
@@ -459,9 +519,10 @@ function staff(req) {
 /**
  * { pin, op, ... } — dashboard changes. Every row change re-checks the row still holds the same person/class,
  * so an edit made in the Sheet meanwhile can't send the change to the wrong row.
- *   coach + admin: trial { row, name, status, notes }
- *   admin only:    member_status { row, key, status }, member_active { row, key, active },
- *                  reset_pin { key }, schedule_active { row, cls, active }
+ *   coach + admin: trial { row, name, status, notes }, invite_email { row, name },
+ *                  member_status { row, name, status } (coach: only a Pending member, to Approved/Rejected)
+ *   admin only:    member_active { row, key, active }, reset_pin { key }, schedule_active { row, cls, active },
+ *                  content { changes: [{ row, key, value }] }
  */
 function staffAction(req) {
   var auth = staffRole(req.pin);
@@ -484,20 +545,65 @@ function staffAction(req) {
       if (req.notes !== undefined) tsh.getRange(row, 9).setValue(clean(req.notes, 500));
       return { ok: true };
     }
-    if (!admin) return { ok: false, error: 'admin_only' };
-
-    if (op === 'member_status' || op === 'member_active') {
+    if (op === 'invite_email') {
+      var ish = sheet(TRIALS, TRIAL_HEADERS);
+      var irow = Number(req.row);
+      if (!(irow >= 2 && irow <= ish.getLastRow())) return { ok: false, error: 'changed' };
+      var t = ish.getRange(irow, 1, 1, TRIAL_HEADERS.length).getValues()[0];
+      if (String(t[2]) !== String(req.name || '')) return { ok: false, error: 'changed' };
+      var to = String(t[3] || '').trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return { ok: false, error: 'no_email' };
+      var first = String(t[2]).trim().split(/\s+/)[0];
+      var link = registerLink(String(t[2]), to, String(t[4] || ''), String(t[5] || ''));
+      MailApp.sendEmail({
+        to: to,
+        subject: 'Join Next Level MMA',
+        body: 'Hi ' + first + ',\n\nThanks for trying a class at Next Level MMA! To become a member, finish your sign-up here (it takes about a minute):\n\n' +
+              link + '\n\nA coach approves new members, then you check in at the door with your phone number and PIN.\n\nSee you on the mats,\nNext Level MMA',
+        name: 'Next Level MMA'
+      });
+      if (String(t[7] || 'New') === 'New') ish.getRange(irow, 8).setValue('Contacted');
+      return { ok: true };
+    }
+    if (op === 'member_status') {
       var msh = sheet(MEMBERS, MEMBER_HEADERS);
       var mrow = Number(req.row);
       if (!(mrow >= 2 && mrow <= msh.getLastRow())) return { ok: false, error: 'changed' };
-      if (normPhone(msh.getRange(mrow, COL.phone).getValue()) !== String(req.key || '')) return { ok: false, error: 'changed' };
-      if (op === 'member_status') {
-        if (STATUSES.indexOf(String(req.status)) < 0) return { ok: false, error: 'bad_value' };
-        msh.getRange(mrow, COL.status).setValue(String(req.status));
-      } else {
-        msh.getRange(mrow, COL.active).setValue(req.active ? true : false);
-      }
+      var mvals = msh.getRange(mrow, 1, 1, MEMBER_HEADERS.length).getValues()[0];
+      var mo = {}; MEMBER_HEADERS.forEach(function (h, j) { mo[h] = mvals[j]; });
+      if (fullName(mo) !== String(req.name || '')) return { ok: false, error: 'changed' };
+      if (req.key !== undefined && normPhone(mo.phone) !== String(req.key)) return { ok: false, error: 'changed' };
+      if (STATUSES.indexOf(String(req.status)) < 0) return { ok: false, error: 'bad_value' };
+      if (!admin && (statusOf(mo) !== 'pending' || req.status === 'Pending')) return { ok: false, error: 'admin_only' };
+      msh.getRange(mrow, COL.status).setValue(String(req.status));
       return { ok: true };
+    }
+    if (!admin) return { ok: false, error: 'admin_only' };
+
+    if (op === 'member_active') {
+      var ash = sheet(MEMBERS, MEMBER_HEADERS);
+      var arow = Number(req.row);
+      if (!(arow >= 2 && arow <= ash.getLastRow())) return { ok: false, error: 'changed' };
+      if (normPhone(ash.getRange(arow, COL.phone).getValue()) !== String(req.key || '')) return { ok: false, error: 'changed' };
+      ash.getRange(arow, COL.active).setValue(req.active ? true : false);
+      return { ok: true };
+    }
+    if (op === 'content') {
+      var csh = contentSheet();
+      var last = csh.getLastRow();
+      var changes = (req.changes || []).slice(0, 200);
+      for (var c = 0; c < changes.length; c++) {
+        var ch = changes[c], crow = Number(ch.row);
+        if (!(crow >= 2 && crow <= last) || String(csh.getRange(crow, 1).getValue()).trim() !== String(ch.key || '')) {
+          return { ok: false, error: 'changed' };
+        }
+      }
+      changes.forEach(function (ch) {
+        var v = String(ch.value === undefined ? '' : ch.value).replace(/\r\n/g, '\n').substring(0, 2000);
+        if (/^[=+\-@]/.test(v)) v = "'" + v; // stored as text, never as a formula
+        csh.getRange(Number(ch.row), 2).setValue(v);
+      });
+      return { ok: true, saved: changes.length };
     }
     if (op === 'reset_pin') {
       var key = normPhone(req.key);
@@ -838,6 +944,9 @@ function setup() {
   st.getRange('B:B').setNumberFormat('@'); // keep a PIN like 0123 as typed
   if (!hasSetting('coach_pin')) st.appendRow(['coach_pin', '', 'Coach PIN for nextlevel-mma.com/staff (digits only). Share only with coaches.']);
   if (!hasSetting('admin_pin')) st.appendRow(['admin_pin', '', 'Admin PIN for nextlevel-mma.com/staff: 6+ digits, different from the coach PIN. Keep private.']);
+  if (!hasSetting('content_sheet_id')) st.appendRow(['content_sheet_id', DEFAULT_CONTENT_SHEET_ID, 'ID of the NLMMA Content sheet (the long code in its link). The dashboard edits website text there.']);
+  if (!hasSetting('site_url')) st.appendRow(['site_url', DEFAULT_SITE_URL, 'Website address used in register links.']);
+  try { contentSheet().getName(); } catch (e) {} // asks for access to the content sheet now
   // v7: trial bookings
   var tr = sheet(TRIALS, TRIAL_HEADERS);
   var trMax = tr.getMaxRows();
