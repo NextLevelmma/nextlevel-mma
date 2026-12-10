@@ -141,7 +141,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       var card=document.createElement('div'); card.className='cls-card'+(c.open?'':' closed');
       var top=document.createElement('div'); top.className='cls-top';
       var t=document.createElement('span'); t.className='cls-time'; t.textContent=c.start;
-      var meta=document.createElement('span'); meta.className='cls-meta'; meta.textContent=(c.end?'until '+c.end:'')+(c.coach?' · '+c.coach:'')+(c.open?'':' · started');
+      var meta=document.createElement('span'); meta.className='cls-meta'; meta.textContent=[c.end?'until '+c.end:'',c.coach,c.open?'':'started'].filter(Boolean).join(' · ');
       top.appendChild(t); top.appendChild(meta);
       var n=document.createElement('div'); n.className='cls-name'; n.textContent=c.cls;
       var cnt=document.createElement('div');
