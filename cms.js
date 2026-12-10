@@ -63,7 +63,19 @@
           img.alt = 'Training at Next Level MMA';
           box.insertBefore(img, box.firstChild);
         }
-        if (img.getAttribute('src') !== v) { img.removeAttribute('srcset'); img.src = v; }
+        if (img.getAttribute('src') !== v) {
+          var def = img.getAttribute('data-default');
+          if (def && !img.getAttribute('data-fallback')) {
+            // If the sheet's link isn't a direct image (e.g. a Google Drive page), go back to the built-in photo.
+            img.setAttribute('data-fallback', '1');
+            img.addEventListener('error', function () {
+              if (img.getAttribute('src') === def) return;
+              img.src = def; img.setAttribute('srcset', img.getAttribute('data-srcset') || '');
+            });
+          }
+          if (img.hasAttribute('srcset')) img.setAttribute('data-srcset', img.getAttribute('srcset'));
+          img.removeAttribute('srcset'); img.src = v;
+        }
         if (ph) ph.hidden = true;
       } else if (img && img.getAttribute('data-default')) {
         // Empty cell: keep the photo that ships with the site
