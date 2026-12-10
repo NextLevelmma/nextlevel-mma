@@ -400,11 +400,15 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     if(t.status!=='New') return;
     act({op:'trial',row:t.row,name:t.name,status:'Contacted'},null,t.name+': Contacted').then(function(ok){ if(ok){ t.status='Contacted'; renderAll(); } });
   }
+  // Text (sms:) only works on a phone/tablet; on a computer it opens nothing useful.
+  var IS_MOBILE=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent));
   function inviteCell(t){
     var c=el('td'), box=el('div','invite'), digits=(t.phone||'').replace(/\D/g,''), msg=inviteText(t);
     if(digits.length===10) digits='1'+digits;
-    if(digits.length>=11){
+    if(digits.length>=11&&IS_MOBILE){
       var sms=el('a','mini','Text'); sms.href='sms:+'+digits+'?&body='+encodeURIComponent(msg); sms.addEventListener('click',function(){ setTimeout(function(){markContacted(t)},500); }); box.appendChild(sms);
+    }
+    if(digits.length>=11){
       var wa=el('a','mini','WhatsApp'); wa.href='https://wa.me/'+digits+'?text='+encodeURIComponent(msg); wa.target='_blank'; wa.rel='noopener'; wa.addEventListener('click',function(){ markContacted(t); }); box.appendChild(wa);
     }
     if(t.email){
@@ -478,7 +482,10 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
         var inp=el(long?'textarea':'input'); inp.id=id; if(!long) inp.type='text'; inp.value=f.value;
         W[f.row]={row:f.row,key:f.key,orig:f.value,value:f.value,wrap:wrap,inp:inp};
         inp.addEventListener('input',function(){ W[f.row].value=inp.value; wrap.classList.toggle('dirty',inp.value!==W[f.row].orig); wUpdate(); });
-        wrap.appendChild(inp); if(f.notes) wrap.appendChild(el('small','',f.notes));
+        wrap.appendChild(inp);
+        var note=f.notes.replace(/\s*Use Alt\+Enter[^.]*\.?/i,'').replace(/\s*\(Cmd\+Enter on Mac\)/i,'');
+        if(long) note=(note?note.replace(/\.?$/,'. '):'')+'Press Enter for a new line.';
+        if(note) wrap.appendChild(el('small','',note));
         box.appendChild(wrap);
       });
       list.appendChild(box);
