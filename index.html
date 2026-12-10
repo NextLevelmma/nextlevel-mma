@@ -103,6 +103,12 @@ nav{flex-wrap:nowrap}
 .club .eyebrow{color:#B23A0B}
 .club h2{font-size:clamp(2.75rem,6vw,5rem);line-height:.95}
 .club .intro p{margin:0;font-size:1.125rem;color:#3D3A35;max-width:30rem}
+/* Mission & vision */
+.mv{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:1.5rem;margin-top:.5rem}
+.mv-card{background:#0F0F0F;color:#F3F1EC;padding:2rem 2rem 2.25rem;border-top:6px solid var(--accent);display:flex;flex-direction:column;gap:.875rem}
+.mv-card .eyebrow{color:var(--accent);margin:0}
+.mv-card h3{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(2rem,4vw,2.75rem);line-height:1;text-transform:uppercase;letter-spacing:.01em}
+.mv-card p{margin:0;font-size:1.0625rem;line-height:1.65;color:#C9C5BC}
 .pillar{display:grid;grid-template-columns:3.5rem 1fr;gap:1rem;padding:1.75rem 0;border-top:1.5px solid var(--ink)}
 .pillar .n{font-family:var(--display);font-size:1.5rem;line-height:1.2}
 .pillar h3{margin:0 0 .375rem;font-size:1.25rem;font-weight:700}
@@ -272,6 +278,18 @@ footer .brand span,footer small{font-size:.875rem;color:var(--dim)}
         <div class="pillar"><span class="n">02</span><div><h3>Real coaching</h3><p>Led by <span data-cms="head_coach">[HEAD COACH NAME]</span>, <span data-cms="coach_credentials">[CREDENTIALS]</span>. Small classes so you actually get corrected.</p></div></div>
         <div class="pillar"><span class="n">03</span><div><h3>Community first</h3><p>Open mats, team events and a group chat. The people you train with become your crew.</p></div></div>
         <div class="pillar"><span class="n">04</span><div><h3>Safe by design</h3><p>Clean mats, controlled sparring and a clear code of conduct. You train hard and you go home healthy.</p></div></div>
+      </div>
+      <div class="mv" id="mission">
+        <article class="mv-card">
+          <p class="eyebrow">Why we exist</p>
+          <h3>Our Mission</h3>
+          <p data-cms="mission_text">To develop disciplined, skilled and principled martial artists through Mixed Martial Arts rooted in traditional values. We teach practical self-defense while building confidence, integrity, respect, perseverance and self-control, so our students can overcome challenges on and off the mat.</p>
+        </article>
+        <article class="mv-card">
+          <p class="eyebrow">Where we're going</p>
+          <h3>Our Vision</h3>
+          <p data-cms="vision_text">To be a leading martial arts academy known for developing exceptional martial artists and people of strong character, a community where traditional values and modern training build discipline, respect, confidence and lifelong growth.</p>
+        </article>
       </div>
     </div>
   </section>
