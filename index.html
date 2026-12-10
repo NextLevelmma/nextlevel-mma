@@ -91,6 +91,8 @@ nav{flex-wrap:nowrap}
 .tag{font-size:.75rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
 .card h3{margin:0;font-family:var(--display);font-weight:400;font-size:1.75rem;letter-spacing:.02em;text-transform:uppercase}
 .card p{margin:0;color:var(--muted)}
+.card-cta{margin-top:auto;align-self:flex-start;display:inline-flex;align-items:center;gap:.375rem;padding:.5rem .875rem;min-height:40px;border:1.5px solid var(--accent);color:var(--accent);font-weight:700;font-size:.875rem;text-decoration:none}
+.card-cta:hover{background:var(--accent);color:var(--ink)}
 
 /* Club */
 .club{background:var(--cream);color:var(--ink)}
@@ -247,12 +249,12 @@ footer .brand span,footer small{font-size:.875rem;color:var(--dim)}
       <p class="lead">Every program starts with fundamentals. Train one discipline or put them together the way MMA does.</p>
     </div>
     <div class="grid-auto programs">
-      <article class="card"><div class="card-top"><span class="num">01</span><span class="tag" data-cms="program1_tag">All levels</span></div><h3 data-cms="program1_name">MMA</h3><p data-cms="program1_text">Striking, wrestling and grappling put together. Learn how the pieces connect, from stand-up to the ground.</p></article>
-      <article class="card"><div class="card-top"><span class="num">02</span><span class="tag" data-cms="program2_tag">Gi &amp; No-Gi</span></div><h3 data-cms="program2_name">Brazilian Jiu-Jitsu</h3><p data-cms="program2_text">The art of control. Positions, escapes and submissions that let a smaller person handle a bigger one.</p></article>
-      <article class="card"><div class="card-top"><span class="num">03</span><span class="tag" data-cms="program3_tag">Striking</span></div><h3 data-cms="program3_name">Muay Thai</h3><p data-cms="program3_text">The art of eight limbs. Punches, kicks, knees and elbows, built on pad work and real technique.</p></article>
-      <article class="card"><div class="card-top"><span class="num">04</span><span class="tag" data-cms="program4_tag">Grappling</span></div><h3 data-cms="program4_name">Wrestling</h3><p data-cms="program4_text">Takedowns, defense and top control. The base every fighter needs, and a serious workout.</p></article>
-      <article class="card"><div class="card-top"><span class="num">05</span><span class="tag" data-cms="program5_tag">Ages [X–Y]</span></div><h3 data-cms="program5_name">Kids &amp; Teens</h3><p data-cms="program5_text">Confidence, focus and respect on the mats. A safe, structured class with anti-bullying skills.</p></article>
-      <article class="card"><div class="card-top"><span class="num">06</span><span class="tag" data-cms="program6_tag">Members</span></div><h3 data-cms="program6_name">Open Mat</h3><p data-cms="program6_text">Free training time to drill, roll and work on what you learned with your teammates.</p></article>
+      <article class="card"><div class="card-top"><span class="num">01</span><span class="tag" data-cms="program1_tag">All levels</span></div><h3 data-cms="program1_name">MMA</h3><p data-cms="program1_text">Striking, wrestling and grappling put together. Learn how the pieces connect, from stand-up to the ground.</p><a href="#join" class="card-cta" data-program="MMA">Book a trial <span aria-hidden="true">→</span></a></article>
+      <article class="card"><div class="card-top"><span class="num">02</span><span class="tag" data-cms="program2_tag">Gi &amp; No-Gi</span></div><h3 data-cms="program2_name">Brazilian Jiu-Jitsu</h3><p data-cms="program2_text">The art of control. Positions, escapes and submissions that let a smaller person handle a bigger one.</p><a href="#join" class="card-cta" data-program="Brazilian Jiu-Jitsu">Book a trial <span aria-hidden="true">→</span></a></article>
+      <article class="card"><div class="card-top"><span class="num">03</span><span class="tag" data-cms="program3_tag">Striking</span></div><h3 data-cms="program3_name">Muay Thai</h3><p data-cms="program3_text">The art of eight limbs. Punches, kicks, knees and elbows, built on pad work and real technique.</p><a href="#join" class="card-cta" data-program="Muay Thai">Book a trial <span aria-hidden="true">→</span></a></article>
+      <article class="card"><div class="card-top"><span class="num">04</span><span class="tag" data-cms="program4_tag">Grappling</span></div><h3 data-cms="program4_name">Wrestling</h3><p data-cms="program4_text">Takedowns, defense and top control. The base every fighter needs, and a serious workout.</p><a href="#join" class="card-cta" data-program="Wrestling">Book a trial <span aria-hidden="true">→</span></a></article>
+      <article class="card"><div class="card-top"><span class="num">05</span><span class="tag" data-cms="program5_tag">Ages [X–Y]</span></div><h3 data-cms="program5_name">Kids &amp; Teens</h3><p data-cms="program5_text">Confidence, focus and respect on the mats. A safe, structured class with anti-bullying skills.</p><a href="#join" class="card-cta" data-program="Kids &amp; Teens">Book a trial <span aria-hidden="true">→</span></a></article>
+      <article class="card"><div class="card-top"><span class="num">06</span><span class="tag" data-cms="program6_tag">Members</span></div><h3 data-cms="program6_name">Open Mat</h3><p data-cms="program6_text">Free training time to drill, roll and work on what you learned with your teammates.</p><a href="#join" class="card-cta" data-program="Not sure yet">Book a trial <span aria-hidden="true">→</span></a></article>
     </div>
   </section>
 
@@ -384,6 +386,18 @@ footer .brand span,footer small{font-size:.875rem;color:var(--dim)}
 </script>
 <script src="/cms-config.js"></script>
 <script src="/cms.js"></script>
+<script>
+/* "Book a trial" on a program card: jump to the form with that program picked. */
+(function(){
+  Array.prototype.forEach.call(document.querySelectorAll('.card-cta'),function(a){
+    a.addEventListener('click',function(){
+      var sel=document.getElementById('nl-program'), want=a.getAttribute('data-program');
+      if(sel) for(var i=0;i<sel.options.length;i++) if(sel.options[i].text===want){ sel.selectedIndex=i; break; }
+      setTimeout(function(){ var n=document.getElementById('nl-name'); if(n) n.focus({preventScroll:true}); },400);
+    });
+  });
+})();
+</script>
 <script>
 /* Trial bookings: Netlify Forms keeps its copy (and emails you); this also adds a row to the Trials tab of NLMMA Members. */
 (function(){
