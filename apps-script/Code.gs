@@ -199,7 +199,7 @@ function register(req) {
   if (phone.length !== 10) return { ok: false, error: 'bad_phone' };
   if (!/^\d{4}$/.test(pin)) return { ok: false, error: 'bad_pin_format' };
   if (!first || !last) return { ok: false, error: 'missing_name' };
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: 'bad_email' };
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: 'bad_email' }; // email is optional (preferred)
   if (!emergency) return { ok: false, error: 'missing_emergency' };
   if (req.waiver !== true) return { ok: false, error: 'missing_waiver' };
 
@@ -245,8 +245,12 @@ function register(req) {
 function trial(req) {
   if (!rateOk('tr', MAX_REGISTERS_PER_HOUR, 3600)) return { ok: false, error: 'busy' };
   var name = clean(req.name, 80), email = clean(req.email, 100);
-  if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: 'missing' };
   var phone = normPhone(req.phone);
+  var emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  if (!emailOk) email = '';
+  // Email is preferred, not required: we need a name and at least one way to reach them.
+  if (!name || (!emailOk && phone.length !== 10)) return { ok: false, error: 'missing' };
+  var key = emailOk ? email.toLowerCase() : phone;
   var lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
@@ -256,11 +260,11 @@ function trial(req) {
     var last = sh.getLastRow();
     if (last >= 2) {
       var n = Math.min(50, last - 1);
-      var recent = sh.getRange(last - n + 1, 1, n, 4).getValues();
+      var recent = sh.getRange(last - n + 1, 1, n, 5).getValues();
       var cutoff = Date.now() - 10 * 60000;
       for (var i = 0; i < recent.length; i++) {
         if (recent[i][0] instanceof Date && recent[i][0].getTime() >= cutoff &&
-            String(recent[i][3]).toLowerCase() === email.toLowerCase()) return { ok: true, duplicate: true };
+            (String(recent[i][3]).toLowerCase() === key || normPhone(recent[i][4]) === key)) return { ok: true, duplicate: true };
       }
     }
     var now = new Date();

@@ -81,7 +81,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
           <div class="field"><label for="r-last">Last name</label><input type="text" id="r-last" autocomplete="family-name" required></div>
         </div>
         <div class="field"><label for="r-phone">Phone <small>(a family can share one number)</small></label><input type="tel" id="r-phone" autocomplete="tel" inputmode="tel" placeholder="(555) 555-5555" required></div>
-        <div class="field"><label for="r-email">Email</label><input type="email" id="r-email" autocomplete="email" required></div>
+        <div class="field"><label for="r-email">Email <small>(preferred, optional)</small></label><input type="email" id="r-email" autocomplete="email"></div>
         <div class="field"><label for="r-program">Program</label><select id="r-program"></select></div>
         <div class="field"><label for="r-parent">Parent / guardian name <small>(kids &amp; teens only)</small></label><input type="text" id="r-parent"></div>
         <div class="field"><label for="r-emergency">Emergency contact <small>(name and phone)</small></label><input type="text" id="r-emergency" placeholder="Jane Doe (555) 555-5555" required></div>
@@ -144,7 +144,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
 
   var ERR={
     bad_phone:'Enter a 10-digit phone number.', bad_pin_format:'The PIN must be exactly 4 digits.',
-    missing_name:'Enter first and last name.', bad_email:'Enter a valid email address.',
+    missing_name:'Enter first and last name.', bad_email:'That email doesn\u2019t look right. Fix it or leave it empty.',
     missing_emergency:'Enter an emergency contact.', missing_waiver:'Please tick the agreement box.',
     family_full:'This phone number already has 10 people. Please see a coach.',
     set_pin_first:'This phone number is already a member. Go to Check in first to create your PIN, then come back to add family members.',
@@ -157,7 +157,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
            email:$('r-email').value.trim(),program:$('r-program').value,parent:$('r-parent').value.trim(),emergency:$('r-emergency').value.trim(),waiver:$('r-waiver').checked};
     if(!d.first||!d.last) return err(ERR.missing_name);
     if(d.phone.length!==10) return err(ERR.bad_phone);
-    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) return err(ERR.bad_email);
+    if(d.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) return err(ERR.bad_email);
     if(!d.emergency) return err(ERR.missing_emergency);
     if(!/^\d{4}$/.test(d.pin)) return err(ERR.bad_pin_format);
     if(!adding&&d.pin!==$('r-pin2').value) return err('The two PINs don’t match.');
