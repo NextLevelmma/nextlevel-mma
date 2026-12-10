@@ -96,7 +96,7 @@ function lookup(req) {
   var pending = live.filter(function (m) { return statusOf(m) === 'pending'; }).map(display);
   if (!approved.length) return { ok: true, found: true, status: 'pending', pending: pending };
   var out = { ok: true, found: true, members: listView(approved), pending: pending };
-  if (req.today) { out.classes = todayClasses(); out.rsvps = rsvpsFor(phone); }
+  if (req.today) { out.classes = todayClasses(); out.rsvps = rsvpsFor(phone); out.arrived = rsvpsFor(phone, true); }
   return out;
 }
 
@@ -266,6 +266,7 @@ function rsvp(req) {
     var today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
     var sh = sheet(RSVPS, RSVP_HEADERS);
     var rows = sh.getDataRange().getValues();
+    var locked = []; // already checked in at the door: their RSVP can't be cancelled
     people.forEach(function (m) {
       var name = fullName(m), row = -1;
       for (var i = 1; i < rows.length; i++) {
@@ -273,7 +274,8 @@ function rsvp(req) {
             normPhone(rows[i][5]) === phone && String(rows[i][6]).toLowerCase() === name.toLowerCase()) { row = i + 1; break; }
       }
       if (req.cancel) {
-        if (row > 0) sh.getRange(row, 8).setValue('cancelled');
+        if (row > 0 && String(rows[row - 1][8]) === 'yes') locked.push(display(m));
+        else if (row > 0) sh.getRange(row, 8).setValue('cancelled');
       } else if (row > 0) {
         sh.getRange(row, 8).setValue('going');
       } else {
@@ -283,7 +285,10 @@ function rsvp(req) {
   } finally {
     lock.releaseLock();
   }
-  return { ok: true, classes: todayClasses(), rsvps: rsvpsFor(phone) };
+  if (req.cancel && locked.length === people.length) {
+    return { ok: false, error: 'already_arrived', classes: todayClasses(), rsvps: rsvpsFor(phone), arrived: rsvpsFor(phone, true) };
+  }
+  return { ok: true, classes: todayClasses(), rsvps: rsvpsFor(phone), arrived: rsvpsFor(phone, true), locked: locked };
 }
 
 /** { pin } — today's classes with who is coming and who has arrived. */
@@ -343,8 +348,8 @@ function todayClasses() {
   return out;
 }
 
-/** { class_id: [memberKey, ...] } of today's "going" RSVPs for this phone. */
-function rsvpsFor(phone) {
+/** { class_id: [memberKey, ...] } of today's "going" RSVPs for this phone (onlyArrived: those already checked in at the door). */
+function rsvpsFor(phone, onlyArrived) {
   var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
   var today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
   var rows = sheet(RSVPS, RSVP_HEADERS).getDataRange().getValues();
@@ -352,6 +357,7 @@ function rsvpsFor(phone) {
   for (var i = 1; i < rows.length; i++) {
     var r = rows[i];
     if (dateKey(r[1], tz) !== today || normPhone(r[5]) !== phone || String(r[7]) !== 'going') continue;
+    if (onlyArrived && String(r[8]) !== 'yes') continue;
     var id = String(r[2]);
     (out[id] = out[id] || []).push(String(r[6]).trim().toLowerCase().replace(/\s+/g, ' '));
   }

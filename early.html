@@ -138,7 +138,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
   var KEY='nlmma_phone';
   var $=function(id){return document.getElementById(id)};
   var VIEWS=['view-login','view-classes','view-status'];
-  var cur={phone:'',pin:'',members:[],classes:[],rsvps:{},sel:{}};
+  var cur={phone:'',pin:'',members:[],classes:[],rsvps:{},arrived:{},sel:{}};
   var FAIL='That did not go through. Check your signal and try again.';
 
   function store(k,v){try{ if(v===null) localStorage.removeItem(k); else localStorage.setItem(k,JSON.stringify(v)); }catch(e){}}
@@ -161,6 +161,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     if(r.error==='class_started') return 'That class has already started. Just check in at the door.';
     if(r.error==='no_class') return 'That class is no longer on today’s schedule. Refresh and try again.';
     if(r.error==='not_approved') return 'Only approved members can check in early. Please see a coach.';
+    if(r.error==='already_arrived') return 'Already checked in at the door, so this can\u2019t be cancelled.';
     return FAIL;
   }
   $('l-pin').addEventListener('input',function(){var v=this.value.replace(/\D/g,'').slice(0,4); if(v!==this.value) this.value=v;});
@@ -201,9 +202,11 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     $('c-none').classList.toggle('hidden',cur.classes.length>0);
     var keys=selectedKeys();
     cur.classes.forEach(function(c){
-      var going=cur.rsvps[c.id]||[];
-      var mine=cur.members.filter(function(m){return going.indexOf(m.key)>-1}).map(function(m){return m.display});
+      var going=cur.rsvps[c.id]||[], here=cur.arrived[c.id]||[];
+      var mine=cur.members.filter(function(m){return going.indexOf(m.key)>-1&&here.indexOf(m.key)<0}).map(function(m){return m.display});
+      var arrivedNames=cur.members.filter(function(m){return here.indexOf(m.key)>-1}).map(function(m){return m.display});
       var allIn=keys.length>0&&keys.every(function(k){return going.indexOf(k)>-1});
+      var cancellable=keys.filter(function(k){return going.indexOf(k)>-1&&here.indexOf(k)<0});
       var card=document.createElement('div'); card.className='cls-card'+(c.open?'':' closed')+(mine.length?' going':'');
       var top=document.createElement('div'); top.className='cls-top';
       var t=document.createElement('span'); t.className='cls-time'; t.textContent=c.start;
@@ -212,8 +215,10 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       var n=document.createElement('div'); n.className='cls-name'; n.textContent=c.cls;
       card.appendChild(top); card.appendChild(n);
       if(mine.length){ var b=document.createElement('div'); b.innerHTML='<span class="badge">Coming</span> '; b.appendChild(document.createTextNode(joinNames(mine))); card.appendChild(b); }
+      if(arrivedNames.length){ var h=document.createElement('div'); h.innerHTML='<span class="badge" style="background:#7BD88F">Checked in \u2713</span> '; h.appendChild(document.createTextNode(joinNames(arrivedNames))); card.appendChild(h); }
       var btn=document.createElement('button'); btn.type='button';
       if(!c.open){ btn.className='btn secondary'; btn.disabled=true; btn.textContent='Started'; }
+      else if(allIn&&!cancellable.length){ btn.className='btn secondary'; btn.disabled=true; btn.textContent='Checked in \u2713'; }
       else if(allIn){ btn.className='btn secondary'; btn.textContent='Cancel'; btn.addEventListener('click',function(){send(c,true,btn)}); }
       else { btn.className='btn'; btn.textContent="I'm coming"; btn.disabled=!keys.length; btn.addEventListener('click',function(){send(c,false,btn)}); }
       card.appendChild(btn); list.appendChild(card);
@@ -221,14 +226,15 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
   }
   function send(c,cancel,btn){
     var keys=selectedKeys(); if(!keys.length) return;
-    if(cancel){ var going=cur.rsvps[c.id]||[]; keys=keys.filter(function(k){return going.indexOf(k)>-1}); }
+    if(cancel){ var going=cur.rsvps[c.id]||[], here=cur.arrived[c.id]||[]; keys=keys.filter(function(k){return going.indexOf(k)>-1&&here.indexOf(k)<0}); if(!keys.length) return; }
     err($('err-classes')); $('c-ok').classList.add('hidden'); btn.disabled=true;
     api({action:'rsvp',phone:cur.phone,pin:cur.pin,class_id:c.id,items:keys,cancel:cancel}).then(function(r){
-      if(!r.ok){ btn.disabled=false; err($('err-classes'),pinError(r)); return; }
-      cur.classes=r.classes||cur.classes; cur.rsvps=r.rsvps||{};
+      if(r.rsvps){ cur.classes=r.classes||cur.classes; cur.rsvps=r.rsvps; cur.arrived=r.arrived||{}; }
+      if(!r.ok){ render(); err($('err-classes'),pinError(r)); return; }
       var names=joinNames(keys.map(nameOf));
       $('c-ok').textContent=cancel?names+' cancelled for '+c.cls+' at '+c.start+'.':
         'See you at '+c.start+'! '+names+(keys.length>1?' are':' is')+' on the list for '+c.cls+'. Remember to check in at the door.';
+      if(cancel&&r.locked&&r.locked.length) $('c-ok').textContent+=' '+joinNames(r.locked)+(r.locked.length>1?' are':' is')+' already checked in, so that stays.';
       $('c-ok').classList.remove('hidden');
       render();
     }).catch(function(){ btn.disabled=false; err($('err-classes'),FAIL); });
@@ -250,7 +256,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       if(r.status==='inactive') return status('inactive');
       if(r.status==='pending') return status('pending',r.pending);
       if($('l-remember').checked) store(KEY,d);
-      cur.members=r.members; cur.classes=r.classes||[]; cur.rsvps=r.rsvps||{}; cur.sel={};
+      cur.members=r.members; cur.classes=r.classes||[]; cur.rsvps=r.rsvps||{}; cur.arrived=r.arrived||{}; cur.sel={};
       if(cur.members.length===1) cur.sel[cur.members[0].key]=true;
       $('c-date').textContent='Today · '+new Date().toLocaleDateString([], {weekday:'long',month:'short',day:'numeric'});
       err($('err-classes')); $('c-ok').classList.add('hidden');
@@ -259,7 +265,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
   });
 
   function restart(){
-    cur={phone:'',pin:'',members:[],classes:[],rsvps:{},sel:{}};
+    cur={phone:'',pin:'',members:[],classes:[],rsvps:{},arrived:{},sel:{}};
     var saved=load(KEY);
     $('l-phone').value=saved?pretty(saved):''; $('l-pin').value=''; $('l-remember').checked=!!saved;
     err($('err-login')); show('view-login');
