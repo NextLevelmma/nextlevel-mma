@@ -351,9 +351,8 @@ footer .brand span,footer small{font-size:.875rem;color:var(--dim)}
         </div>
       </div>
 
-      <!-- Netlify Forms: submissions appear in Netlify > Forms > "trial-class" -->
-      <form name="trial-class" method="POST" action="/thanks.html" data-netlify="true" netlify-honeypot="bot-field">
-        <input type="hidden" name="form-name" value="trial-class">
+      <!-- Trial form: saved to the Trials tab of the NLMMA Members sheet; the admin gets an email -->
+      <form name="trial-class" action="/thanks.html" novalidate>
         <p class="hidden"><label>Leave this empty: <input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
         <div class="field"><label for="nl-name">Full name</label><input id="nl-name" name="name" type="text" required autocomplete="name"></div>
         <div class="row2">
@@ -371,7 +370,8 @@ footer .brand span,footer small{font-size:.875rem;color:var(--dim)}
           </select>
         </div>
         <p id="nl-contact-err" role="alert" style="display:none;margin:0;color:#FFD2C2;background:#2A1410;border:1px solid #7A2E15;padding:.75rem 1rem">Add a phone number or an email so we can reach you.</p>
-        <button type="submit" class="btn btn-primary" style="margin-top:.5rem">Book my trial class</button>
+        <p id="nl-send-err" role="alert" style="display:none;margin:0;color:#FFD2C2;background:#2A1410;border:1px solid #7A2E15;padding:.75rem 1rem">That didn't go through. Check your connection and try again, or call us.</p>
+        <button type="submit" id="nl-submit" class="btn btn-primary" style="margin-top:.5rem">Book my trial class</button>
         <p class="fine">No spam. We'll only contact you about your trial and club news.</p>
       </form>
     </div>
@@ -419,25 +419,29 @@ footer .brand span,footer small{font-size:.875rem;color:var(--dim)}
 })();
 </script>
 <script>
-/* Trial bookings: Netlify Forms keeps its copy (and emails you); this also adds a row to the Trials tab of NLMMA Members. */
+/* Trial bookings: saved to the Trials tab of the NLMMA Members sheet (Apps Script emails the admin), then the thank-you page. */
 (function(){
   var f=document.querySelector('form[name="trial-class"]'); if(!f) return;
+  var busy=false;
   f.addEventListener('submit',function(e){
+    e.preventDefault();
+    if(busy) return;
+    var v=function(n){var el=f.querySelector('[name="'+n+'"]');return el?el.value.trim():''};
+    var msg=document.getElementById('nl-contact-err'), fail=document.getElementById('nl-send-err'), btn=document.getElementById('nl-submit');
+    fail.style.display='none';
+    if(!v('name')){ f.querySelector('[name="name"]').focus(); return; }
     // Email is preferred, not required, but we need a phone or an email to reach them.
-    var em=f.querySelector('[name="email"]').value.trim(), ph=f.querySelector('[name="phone"]').value.replace(/\D/g,'');
-    var msg=document.getElementById('nl-contact-err');
-    if(!em&&ph.length<10){ e.preventDefault(); msg.style.display='block'; f.querySelector('[name="phone"]').focus(); return; }
+    if(!v('email')&&v('phone').replace(/\D/g,'').length<10){ msg.style.display='block'; f.querySelector('[name="phone"]').focus(); return; }
     msg.style.display='none';
-    try{
-      var api=((window.NLMMA_CMS||{}).checkinUrl||'').trim();
-      if(!/^https:\/\/script\.google\.com\//.test(api)) return;
-      if(f.querySelector('[name="bot-field"]').value) return;
-      var v=function(n){var el=f.querySelector('[name="'+n+'"]');return el?el.value.trim():''};
-      var body=JSON.stringify({action:'trial',name:v('name'),email:v('email'),phone:v('phone'),program:v('program'),experience:v('experience')});
-      var blob=new Blob([body],{type:'text/plain;charset=UTF-8'});
-      if(!(navigator.sendBeacon&&navigator.sendBeacon(api,blob)))
-        fetch(api,{method:'POST',mode:'no-cors',keepalive:true,headers:{'Content-Type':'text/plain;charset=UTF-8'},body:body});
-    }catch(e){}
+    if(v('bot-field')){ location.href='/thanks.html'; return; }
+    var api=((window.NLMMA_CMS||{}).checkinUrl||'').trim();
+    if(!/^https:\/\/script\.google\.com\//.test(api)){ fail.style.display='block'; return; }
+    busy=true; btn.disabled=true; var label=btn.textContent; btn.textContent='Sending…';
+    fetch(api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body:JSON.stringify({action:'trial',name:v('name'),email:v('email'),phone:v('phone'),program:v('program'),experience:v('experience')})})
+      .then(function(r){ return r.json(); })
+      .then(function(r){ if(r&&r.ok){ location.href='/thanks.html'; } else { throw new Error(r&&r.error); } })
+      .catch(function(){ busy=false; btn.disabled=false; btn.textContent=label; fail.style.display='block'; });
   });
 })();
 </script>

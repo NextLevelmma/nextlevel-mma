@@ -1,5 +1,5 @@
 /**
- * Next Level MMA — registration, check-in, early check-in, trials, staff dashboard + website editor backend (Google Apps Script)  v10
+ * Next Level MMA — registration, check-in, early check-in, trials, staff dashboard + website editor backend (Google Apps Script)  v11
  * Lives in: NLMMA Members sheet > Extensions > Apps Script > Code.gs   (source of truth: GitHub apps-script/Code.gs)
  * To update: paste this file, Save, then Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy
  *            (keeps the same /exec URL).
@@ -39,6 +39,8 @@
  *   Settings: content_sheet_id (the NLMMA Content sheet), site_url.
  *
  * v10: the Website tab can ADD fields the site uses but the content sheet doesn't have yet (admin).
+ *
+ * v11: the site moved to GitHub Pages; trial bookings now email the admin from here (Netlify Forms is gone).
  *
  * Rows from v4 (no status) count as Approved. Run setup() once after updating to fill them in and add the dropdown.
  */
@@ -88,7 +90,7 @@ function doPost(e) {
 }
 
 function doGet() {
-  return json({ ok: true, service: 'Next Level MMA check-in', version: 10 });
+  return json({ ok: true, service: 'Next Level MMA check-in', version: 11 });
 }
 
 /* ---------- actions ---------- */
@@ -287,13 +289,31 @@ function trial(req) {
       }
     }
     var now = new Date();
-    sh.appendRow([now, Utilities.formatDate(now, tz, 'yyyy-MM-dd'), name, email,
-                  phone.length === 10 ? prettyPhone(phone) : clean(req.phone, 30),
+    var shownPhone = phone.length === 10 ? prettyPhone(phone) : clean(req.phone, 30);
+    sh.appendRow([now, Utilities.formatDate(now, tz, 'yyyy-MM-dd'), name, email, shownPhone,
                   clean(req.program, 60), clean(req.experience, 60), 'New', '']);
   } finally {
     lock.releaseLock();
   }
+  notifyTrial(name, email, shownPhone, clean(req.program, 60), clean(req.experience, 60));
   return { ok: true };
+}
+
+function notifyTrial(name, email, phone, program, experience) {
+  try {
+    var to = PropertiesService.getScriptProperties().getProperty('ADMIN_EMAIL') || Session.getEffectiveUser().getEmail();
+    if (!to) return;
+    var opts = {
+      to: to,
+      subject: 'New trial class booking: ' + name,
+      body: 'New trial class booking from nextlevel-mma.com\n\n' +
+            'Name: ' + name + '\nPhone: ' + (phone || '-') + '\nEmail: ' + (email || '-') +
+            '\nProgram: ' + (program || '-') + '\nExperience: ' + (experience || '-') +
+            '\n\nFollow up and invite them to register: ' + siteUrl() + '/staff (Trials tab)'
+    };
+    if (email) opts.replyTo = email;
+    MailApp.sendEmail(opts);
+  } catch (e) { /* email is a convenience; never block the booking */ }
 }
 
 /* ---------- trial → member ---------- */

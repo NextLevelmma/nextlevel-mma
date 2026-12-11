@@ -69,11 +69,6 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
 </header>
 
 <main>
-  <!-- Netlify Forms backup log (keeps the "checkin" form registered on every upload) -->
-  <form name="checkin" data-netlify="true" netlify-honeypot="bot-field" hidden>
-    <input type="hidden" name="form-name" value="checkin">
-    <input name="name"><input name="phone"><input name="class"><input name="returning"><input name="checked_in_at"><input name="bot-field">
-  </form>
 
   <!-- A: phone + PIN -->
   <section class="card hidden" id="view-phone">
@@ -177,11 +172,6 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       .then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); });
   }
   function rid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,10)}
-  function netlifyLog(name,phone,cls){
-    var data={'form-name':'checkin',name:name,phone:pretty(phone),'class':cls,returning:'yes',checked_in_at:fmt(new Date())};
-    var body=Object.keys(data).map(function(k){return encodeURIComponent(k)+'='+encodeURIComponent(data[k])}).join('&');
-    return fetch('/',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body});
-  }
   function pinError(r){
     if(r.error==='locked') return 'Too many wrong PINs. This number is locked for '+(r.minutes||15)+' minutes. Ask a coach if you forgot your PIN.';
     if(r.error==='bad_pin') return 'Wrong PIN. '+r.left+(r.left===1?' try':' tries')+' left before this number is locked.';
@@ -286,7 +276,6 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       .then(function(r){
         btn.disabled=false;
         if(!r.ok){ err($('err-pick'), r.error==='not_approved'?'This member is not approved for check-in yet. Please see a coach.':pinError(r)); return; }
-        r.checked.forEach(function(c){ if(!c.duplicate) netlifyLog(c.display,cur.phone,c.cls).catch(function(){}); });
         success(r.checked);
       }).catch(function(){btn.disabled=false;err($('err-pick'),FAIL)});
   });

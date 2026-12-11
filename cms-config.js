@@ -1,4 +1,4 @@
-/* Site settings (edit in GitHub; Netlify redeploys automatically).
+/* Site settings (edit in GitHub; GitHub Pages republishes in about a minute).
    csvUrl : File > Share > Publish to web > (Entire document, CSV) > Publish > copy the link
    editUrl: the normal link in your browser bar while editing the sheet            */
 window.NLMMA_CMS = {
