@@ -1,5 +1,5 @@
 /**
- * Next Level MMA — registration, check-in, early check-in, trials, staff dashboard + website editor backend (Google Apps Script)  v15
+ * Next Level MMA — registration, check-in, early check-in, trials, staff dashboard + website editor backend (Google Apps Script)  v16
  * Lives in: NLMMA Members sheet > Extensions > Apps Script > Code.gs   (source of truth: GitHub apps-script/Code.gs)
  * To update: paste this file, Save, then Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy
  *            (keeps the same /exec URL).
@@ -48,6 +48,10 @@
  *   door check-in and early check-in are blocked for anyone without a signed waiver.
  *   A paper waiver counts too: type "Signed (paper) <date>" in that member's waiver cell.
  *   The waiver text lives in WAIVER_SECTIONS below. If you change it, also change WAIVER_VERSION.
+ * v16: trial bookings pick a real class (next 14 days from the Schedule tab). Trials tab gets class_date / class columns,
+ *   coaches can set or change it in /staff, Today shows "Trials coming today", and (Settings trial_reminders = TRUE)
+ *   people get a reminder email at 8 AM on their class day. "Booked" status removed (the class column shows it).
+ *   Run setup once (adds the columns + the daily reminder timer).
  * v15: emergency contact is two fields (name + phone) on registration, prefilled on the waiver; signing the waiver updates
  *   the member's emergency contact so both always match.
  * v14: registering the same person again on the same day (repeat tap / retry) shows success instead of "already registered".
@@ -77,8 +81,10 @@ var SCHEDULE_HEADERS = ['day', 'start', 'end', 'class', 'coach', 'active'];
 var RSVP_HEADERS = ['timestamp', 'date', 'class_id', 'class', 'start', 'phone', 'name', 'status', 'arrived'];
 var SETTINGS_HEADERS = ['key', 'value', 'notes'];
 var TRIALS = 'Trials';
-var TRIAL_HEADERS = ['timestamp', 'date', 'name', 'email', 'phone', 'program', 'experience', 'status', 'notes', 'waiver'];
-var TRIAL_STATUSES = ['New', 'Contacted', 'Booked', 'Attended', 'Joined', 'No-show', 'Not interested'];
+var TRIAL_HEADERS = ['timestamp', 'date', 'name', 'email', 'phone', 'program', 'experience', 'status', 'notes', 'waiver',
+                     'class_date', 'class', 'reminded'];
+var TRIAL_STATUSES = ['New', 'Contacted', 'Attended', 'Joined', 'No-show', 'Not interested'];
+var TRIAL_DAYS_AHEAD = 14; // how far ahead people can pick a trial class
 var DEFAULT_CONTENT_SHEET_ID = '17odMCzccRPEmNmHqn9WY1KzuVoLY6pCy0NkltpGaBEM'; // NLMMA Content (admin@nextlevel-mma.com)
 var DEFAULT_SITE_URL = 'https://nextlevel-mma.com';
 
@@ -126,6 +132,7 @@ function doPost(e) {
     if (req.action === 'staff_action') return json(staffAction(req));
     if (req.action === 'waiver_text') return json(waiverText());
     if (req.action === 'waiver') return json(signWaiver(req));
+    if (req.action === 'trial_classes') return json({ ok: true, classes: upcomingClasses() });
     return json({ ok: false, error: 'unknown_action' });
   } catch (err) {
     return json({ ok: false, error: 'server_error' });
@@ -133,7 +140,7 @@ function doPost(e) {
 }
 
 function doGet() {
-  return json({ ok: true, service: 'Next Level MMA check-in', version: 15 });
+  return json({ ok: true, service: 'Next Level MMA check-in', version: 16 });
 }
 
 /* ---------- actions ---------- */
@@ -369,15 +376,18 @@ function trial(req) {
     var nk = nameKey(name);
     var signed = '';
     try { signed = waiverOnFile(phone, nk, email, true); } catch (e) {}
+    var picked = pickClass(req.class_id);
     sh.appendRow([now, Utilities.formatDate(now, tz, 'yyyy-MM-dd'), name, email, shownPhone,
-                  clean(req.program, 60), clean(req.experience, 60), 'New', '', signed || 'Not signed yet']);
+                  clean(req.program, 60), clean(req.experience, 60), 'New', '', signed || 'Not signed yet',
+                  picked ? "'" + picked.date : '', picked ? picked.label : '', '']);
   } finally {
     lock.releaseLock();
   }
-  notifyTrial(name, email, shownPhone, clean(req.program, 60), clean(req.experience, 60));
+  var pc = pickClass(req.class_id);
+  notifyTrial(name, email, shownPhone, clean(req.program, 60), clean(req.experience, 60) + (pc ? '\nTrial class: ' + pc.full : ''));
   var tl = trialWaiverLink(name, email, phone, clean(req.program, 60));
-  if (!signed && email) sendWaiverLink(email, name.split(/\s+/)[0], tl, false);
-  return { ok: true, waiver_signed: !!signed, waiver_link: signed ? '' : tl };
+  if (email) sendTrialConfirm(email, name.split(/\s+/)[0], pc ? pc.full : '', signed ? '' : tl);
+  return { ok: true, waiver_signed: !!signed, waiver_link: signed ? '' : tl, trial_class: pc ? pc.full : '' };
 }
 
 function notifyTrial(name, email, phone, program, experience) {
@@ -671,6 +681,72 @@ function waiverOnFile(phone, key, email, loose) {
   return '';
 }
 
+/** Trials with a class on this date (not closed), for the Today tab. */
+function trialsOn(ds) {
+  var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
+  var sh = sheet(TRIALS, TRIAL_HEADERS), last = sh.getLastRow(), out = [];
+  if (last < 2) return out;
+  var rows = sh.getRange(2, 1, last - 1, TRIAL_HEADERS.length).getValues();
+  rows.forEach(function (r) {
+    if (dateKey(r[10], tz) !== ds || !String(r[2]).trim()) return;
+    if (['Joined', 'No-show', 'Not interested'].indexOf(String(r[7])) > -1) return;
+    out.push({ name: String(r[2]), cls: String(r[11] || ''), program: String(r[5] || ''), status: String(r[7] || 'New'),
+               waiver: /^signed/i.test(String(r[9] || '')) ? 'signed' : '' });
+  });
+  out.sort(function (a, b) { return toMinutes(a.cls.split(' · ')[0]) - toMinutes(b.cls.split(' · ')[0]); });
+  return out;
+}
+
+/** Booking confirmation to the trial person: their class (if picked) + waiver link (if not signed). */
+function sendTrialConfirm(to, first, classText, waiverLink) {
+  try {
+    MailApp.sendEmail({
+      to: to,
+      subject: classText ? 'Your trial class at Next Level MMA: ' + classText : 'Thanks for booking a trial at Next Level MMA',
+      body: 'Hi ' + (first || 'there') + ',\n\nThanks for booking a free trial class at Next Level MMA!\n\n' +
+            (classText ? 'Your class: ' + classText + '\nWhere: 5206 Ben Davis Rd, Sachse, TX 75048\n\n'
+                       : 'A coach will contact you to pick a class time.\n\n') +
+            (waiverLink ? 'Before your first class, please sign the liability waiver online (about 2 minutes). A parent or guardian signs for anyone under 18:\n\n' + waiverLink + '\n\n' : '') +
+            'Wear comfortable workout clothes and bring water. Please arrive 10 minutes early.\n\nSee you on the mats,\nNext Level MMA',
+      name: 'Next Level MMA'
+    });
+  } catch (e) { /* never block a booking on email */ }
+}
+
+function trialRemindersOn() { return String(settingValue('trial_reminders')).trim().toUpperCase() !== 'FALSE'; }
+
+/** Runs every morning (timer made by setup): reminds today's trial people who gave an email. */
+function sendTrialReminders() {
+  if (!trialRemindersOn()) return 0;
+  var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
+  var today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  var sh = sheet(TRIALS, TRIAL_HEADERS), last = sh.getLastRow(), sent = 0;
+  if (last < 2) return 0;
+  var rows = sh.getRange(2, 1, last - 1, TRIAL_HEADERS.length).getValues();
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i], to = String(r[3] || '').trim();
+    if (dateKey(r[10], tz) !== today || String(r[12] || '').trim()) continue;
+    if (['Joined', 'No-show', 'Not interested'].indexOf(String(r[7])) > -1) continue;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) continue;
+    var signed = /^signed/i.test(String(r[9] || ''));
+    var wl = signed ? '' : trialWaiverLink(String(r[2]), to, normPhone(r[4]), String(r[5] || ''));
+    try {
+      MailApp.sendEmail({
+        to: to,
+        subject: 'See you today: ' + String(r[11]) + ' at Next Level MMA',
+        body: 'Hi ' + String(r[2]).trim().split(/\s+/)[0] + ',\n\nJust a reminder: your free trial class is today.\n\n' +
+              'Class: ' + trialClassText(r[10], r[11], tz) + '\nWhere: 5206 Ben Davis Rd, Sachse, TX 75048\n\n' +
+              (wl ? 'Please sign the waiver before you come (about 2 minutes):\n' + wl + '\n\n' : '') +
+              'Wear comfortable workout clothes, bring water, and arrive 10 minutes early.\n\nSee you on the mats,\nNext Level MMA',
+        name: 'Next Level MMA'
+      });
+      sh.getRange(i + 2, 13).setValue('Sent ' + Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd h:mm a'));
+      sent++;
+    } catch (e) {}
+  }
+  return sent;
+}
+
 function sendWaiverLink(to, first, link, member) {
   try {
     MailApp.sendEmail({
@@ -866,11 +942,13 @@ function staff(req) {
                   phone: String(x[4] || ''), program: String(x[5] || ''), experience: String(x[6] || ''),
                   status: String(x[7] || 'New'), notes: String(x[8] || ''),
                   waiver: /^signed/i.test(String(x[9] || '')) ? 'signed' : '',
+                  class_date: dateKey(x[10], tz), class_label: trialClassText(x[10], x[11], tz),
                   waiver_link: trialWaiverLink(String(x[2]), String(x[3] || ''), normPhone(x[4]), String(x[5] || '')) });
   }
 
   var out = { ok: true, role: auth.role, roster: todayRoster(), members: members, attendance: attendance,
-              trials: trials, trial_statuses: TRIAL_STATUSES, site_url: siteUrl(), waiver_required: waiverRequired() };
+              trials: trials, trial_statuses: TRIAL_STATUSES, site_url: siteUrl(), waiver_required: waiverRequired(),
+              trial_classes: upcomingClasses(), trials_today: trialsOn(Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd')) };
   if (auth.role === 'admin') {
     var wfid = PropertiesService.getScriptProperties().getProperty('WAIVER_FOLDER_ID');
     out.waiver_folder_url = wfid ? 'https://drive.google.com/drive/folders/' + wfid : '';
@@ -917,6 +995,15 @@ function staffAction(req) {
         tsh.getRange(row, 8).setValue(String(req.status));
       }
       if (req.notes !== undefined) tsh.getRange(row, 9).setValue(clean(req.notes, 500));
+      if (req.class_id !== undefined) {
+        if (!req.class_id) { tsh.getRange(row, 11, 1, 3).setValues([['', '', '']]); }
+        else {
+          var pk = pickClass(req.class_id);
+          if (!pk) return { ok: false, error: 'bad_value' };
+          tsh.getRange(row, 11, 1, 3).setValues([["'" + pk.date, pk.label, '']]);
+          if (String(cur[7]) === 'New') tsh.getRange(row, 8).setValue('Contacted');
+        }
+      }
       return { ok: true };
     }
     if (op === 'invite_email') {
@@ -1042,6 +1129,61 @@ function staffAction(req) {
 }
 
 /** Today's classes from the Schedule tab, in start-time order. open = class has not started yet. */
+/** Classes on one calendar day (yyyy-MM-dd) from the Schedule tab, sorted by start time. */
+function classesOnDate(dateStr, tz) {
+  var d = new Date(dateStr + 'T12:00:00');
+  var dow = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][d.getDay()];
+  var rows = sheet(SCHEDULE, SCHEDULE_HEADERS).getDataRange().getValues();
+  var out = [];
+  for (var i = 1; i < rows.length; i++) {
+    var r = rows[i];
+    var cls = clean(r[3], 60);
+    if (!cls || String(r[5]).toUpperCase() === 'FALSE') continue;
+    var days = String(r[0] || '').toLowerCase().split(/[^a-z]+/).filter(String).map(function (x) { return x.substring(0, 3); });
+    if (days.indexOf(dow) < 0 && days.indexOf('dai') < 0 && days.indexOf('eve') < 0) continue;
+    var start = timeText(r[1], tz), startMin = toMinutes(start);
+    if (startMin < 0) continue;
+    out.push({ cls: cls, start: start, startMin: startMin });
+  }
+  out.sort(function (a, b) { return a.startMin - b.startMin; });
+  return out;
+}
+
+/** Trial-class choices: every class in the next TRIAL_DAYS_AHEAD days that hasn't started yet. */
+function upcomingClasses() {
+  var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
+  var now = new Date();
+  var today = Utilities.formatDate(now, tz, 'yyyy-MM-dd');
+  var nowMin = Number(Utilities.formatDate(now, tz, 'H')) * 60 + Number(Utilities.formatDate(now, tz, 'm'));
+  var out = [];
+  for (var k = 0; k < TRIAL_DAYS_AHEAD; k++) {
+    var ds = Utilities.formatDate(new Date(now.getTime() + k * 86400000), tz, 'yyyy-MM-dd');
+    var dObj = new Date(ds + 'T12:00:00');
+    var dayLabel = Utilities.formatDate(dObj, tz, 'EEE, MMM d');
+    classesOnDate(ds, tz).forEach(function (c) {
+      if (ds === today && c.startMin <= nowMin) return;
+      out.push({ id: ds + '|' + c.start + '|' + c.cls, date: ds, day: dayLabel, start: c.start, cls: c.cls,
+                 label: dayLabel + ' \u00b7 ' + c.start + ' \u00b7 ' + c.cls });
+    });
+  }
+  return out;
+}
+
+/** "2026-12-14|6:30 PM|MMA" -> { date, label } if it's a real upcoming class; null otherwise. */
+function pickClass(id) {
+  id = String(id || '');
+  if (!id) return null;
+  var list = upcomingClasses();
+  for (var i = 0; i < list.length; i++) if (list[i].id === id) return { date: list[i].date, label: list[i].start + ' \u00b7 ' + list[i].cls, full: list[i].label };
+  return null;
+}
+
+function trialClassText(dateVal, cls, tz) {
+  var ds = dateKey(dateVal, tz);
+  if (!ds || !String(cls || '').trim()) return '';
+  return Utilities.formatDate(new Date(ds + 'T12:00:00'), tz, 'EEE, MMM d') + ' \u00b7 ' + String(cls);
+}
+
 function todayClasses() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var tz = ss.getSpreadsheetTimeZone();
@@ -1367,6 +1509,14 @@ function setup() {
   tr.getRange(2, 8, trMax - 1, 1).setDataValidation(
     SpreadsheetApp.newDataValidation().requireValueInList(TRIAL_STATUSES, true).setAllowInvalid(true).build());
   tr.setFrozenRows(1);
+
+  // v16: no more "Booked" status (the class column shows it) + daily trial reminder timer
+  var trv = tr.getDataRange().getValues();
+  for (var b = 1; b < trv.length; b++) if (String(trv[b][7]) === 'Booked') tr.getRange(b + 1, 8).setValue('Contacted');
+  tr.getRange('K:K').setNumberFormat('@');
+  if (!hasSetting('trial_reminders')) st.appendRow(['trial_reminders', 'TRUE', 'TRUE = trial people get a reminder email at 8 AM on their class day. FALSE = off.']);
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'sendTrialReminders') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('sendTrialReminders').timeBased().everyDays(1).atHour(8).create();
 
   // v12: waivers
   var wv = sheet(WAIVERS, WAIVER_HEADERS);

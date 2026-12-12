@@ -25,3 +25,8 @@ Members tab, column J `status`: Pending → Approved / Rejected. Forgot PIN: cle
 - New members and trial bookings get the waiver link on screen and by email. Under 18: a parent/guardian signs.
 - Signatures go to the **Waivers** tab (license columns hidden; never shown on the site or in emails), and a PDF copy is saved in the Drive folder **Waivers** next to the Members sheet (v13). Signer + admin get an emailed copy with the PDF attached.
 - With Settings `waiver_required` = TRUE, door and early check-in need a signed waiver. Paper waiver: type `Signed (paper) <date>` in the member's waiver column.
+
+## Trial classes (v16)
+- The trial form lists the next 14 days of classes from the **Schedule** tab (filtered by program). The choice is saved in Trials → `class_date` / `class`.
+- /staff → Trials has a **Trial class** dropdown (setting one moves New → Contacted) and an **Upcoming class** filter. Today shows **Trials coming today**.
+- Daily 8 AM reminder email to that day's trial people (Settings `trial_reminders`; timer created by `setup`). "Booked" status removed.

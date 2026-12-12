@@ -23,6 +23,7 @@ a.ghost{background:transparent;color:#F3F1EC;border:1.5px solid #4A4743}
 <div class="box">
   <h1>You're on the list</h1>
   <p>Thanks for reaching out to Next Level MMA. A coach will be in touch soon to book your trial class.</p>
+  <div class="step hidden" id="tc"><strong>Your trial class</strong><p id="tc-text"></p><p style="font-size:.9375rem">5206 Ben Davis Rd, Sachse, TX 75048 · Please arrive 10 minutes early.</p></div>
   <div class="step hidden" id="wv">
     <strong>Next step: sign the waiver</strong>
     <p>Everyone signs a liability waiver before their first class. It takes about 2 minutes. A parent or guardian signs for anyone under 18.</p>
@@ -33,6 +34,8 @@ a.ghost{background:transparent;color:#F3F1EC;border:1.5px solid #4A4743}
 <script>
 (function(){
   var w=new URLSearchParams(location.search).get('w')||'';
+  var c=new URLSearchParams(location.search).get('c')||'';
+  if(c){ document.getElementById('tc-text').textContent=c.slice(0,120); document.getElementById('tc').classList.remove('hidden'); }
   if(/^\/waiver(\?|$)/.test(w)){ document.getElementById('wv-link').href=w; }
   if(w||location.search.indexOf('w=')>-1){ document.getElementById('wv').classList.remove('hidden'); document.getElementById('home').className='ghost'; }
 })();

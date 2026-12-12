@@ -105,6 +105,14 @@ td input[type=text]{width:100%;min-width:160px}
 .invite{display:flex;flex-wrap:wrap;gap:.375rem}
 .invite a,.invite button{text-decoration:none}
 .tag.trial{background:#1E2A3B;color:#8FC1FF;margin-left:.375rem}
+
+#tr-body select.tr-class{min-width:15.5rem}
+#tr-body select{min-width:8.5rem}
+.trials-today{border:1px solid #5A4A1E;background:#1E1A12;padding:.875rem 1rem;margin-bottom:1rem}
+.trials-today h3{margin:0 0 .5rem;font-size:.8125rem;letter-spacing:.12em;text-transform:uppercase;color:#F4E3B5}
+.trials-today ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.375rem}
+.trials-today li{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.names li .tag{margin-left:.375rem}
 .tag.wv-ok{background:#1F3B26;color:#7BD88F}.tag.wv-no{background:#3B1A14;color:#FF9C85}
 .wv-cell{display:flex;flex-direction:column;gap:.375rem;align-items:flex-start}
 .web-sec{display:flex;flex-direction:column;gap:.75rem;background:var(--surface);border:1px solid var(--line);padding:1rem 1.125rem}
@@ -172,6 +180,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     <!-- Today -->
     <div class="pane" id="p-today">
       <p class="sub" id="t-date"></p>
+      <div class="trials-today hidden" id="t-trials"></div>
       <div class="grid2" id="t-list"></div>
       <p class="sub hidden" id="t-none">No classes on the schedule today.</p>
     </div>
@@ -193,7 +202,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
         <span id="tr-filters"></span>
       </div>
       <div class="tbl-wrap" style="margin-top:.75rem"><table>
-        <thead><tr><th>Date</th><th>Name</th><th>Contact</th><th>Program</th><th>Waiver</th><th>Invite to register</th><th>Status</th><th>Notes</th></tr></thead>
+        <thead><tr><th>Date</th><th>Name</th><th>Contact</th><th>Program</th><th>Trial class</th><th>Waiver</th><th>Invite to register</th><th>Status</th><th>Notes</th></tr></thead>
         <tbody id="tr-body"></tbody></table></div>
     </div>
 
@@ -243,6 +252,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
         <h3>How it works</h3>
         <ul>
           <li><b>New members</b> register at nextlevel-mma.com/register and show as <b>Pending</b> in Members. Approve or reject them there (coaches can too). You get an email for each one.</li>
+          <li><b>Trial classes:</b> people pick a real class when they book (next 14 days of your Schedule tab). Set or change it in Trials → Trial class. Today shows who's coming for a trial. They get a reminder email at 8 AM on their class day (turn off: Settings <code>trial_reminders</code> = FALSE).</li>
           <li><b>Waiver:</b> new members and trial bookings get the waiver link right away (on screen + email). Signed waivers are saved in the <b>Waivers</b> tab, as a PDF in the Drive <b>Waivers</b> folder, and emailed to you. Members can't check in until it's signed. <b>Not signed</b>? Use Email link or Copy link in Members/Trials. Paper waiver? Type <code>Signed (paper) 2026-12-12</code> in that member's waiver column. To turn the rule off, set <code>waiver_required</code> to FALSE in Settings.</li>
           <li><b>Trials</b> come from the homepage. Invite them to register from the Trials tab; when they sign up, the trial turns <b>Joined</b> by itself.</li>
           <li><b>Classes</b> turn on/off in the Schedule tab here. To add a class or change times, use the Schedule tab of the Members sheet.</li>
@@ -330,7 +340,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
   }
   function renderAll(){
     $('n-members').textContent=D.members.length;
-    var openTr=D.trials.filter(function(t){return ['New','Contacted','Booked'].indexOf(t.status)>-1}).length;
+    var openTr=D.trials.filter(function(t){return ['New','Contacted'].indexOf(t.status)>-1}).length;
     $('n-trials').textContent=openTr?openTr+' open':D.trials.length;
     renderToday(); renderMembers(); renderTrials(); renderAttendance(); if(admin()){ renderSchedule(); renderWebsite(); }
     selectTab(tab);
@@ -345,6 +355,14 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
   /* ----- today ----- */
   function renderToday(){
     var R=D.roster; $('t-date').textContent='Today · '+(R.date||'');
+    var TT=D.trials_today||[], tb=$('t-trials'); tb.innerHTML='';
+    if(TT.length){
+      tb.appendChild(el('h3','','Trials coming today ('+TT.length+')'));
+      var tul=el('ul');
+      TT.forEach(function(x){ var li=el('li'); li.appendChild(el('b','',x.name)); li.appendChild(el('span','sub',x.cls));
+        li.appendChild(el('span','tag '+(x.waiver==='signed'?'wv-ok':'wv-no'),x.waiver==='signed'?'Waiver \u2713':'No waiver yet')); tul.appendChild(li); });
+      tb.appendChild(tul); tb.classList.remove('hidden');
+    } else tb.classList.add('hidden');
     var list=$('t-list'); list.innerHTML=''; $('t-none').classList.toggle('hidden',R.classes.length>0);
     R.classes.forEach(function(c){
       var card=el('div','cls-card'+(c.open?'':' closed'));
@@ -353,6 +371,8 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       card.appendChild(top); card.appendChild(el('div','cls-name',c.cls));
       var cnt=el('div'); cnt.appendChild(el('span','count',String(c.count))); cnt.appendChild(document.createTextNode(' '));
       cnt.appendChild(el('span','cls-meta',(c.count===1?'coming':'coming')+' · '+c.arrived+' arrived')); card.appendChild(cnt);
+      var tc=TT.filter(function(x){ return x.cls===c.start+' \u00b7 '+c.cls; });
+      if(tc.length){ var tl=el('ul','names'); tc.forEach(function(x){ var li=el('li'); var nm=el('span','',x.name); nm.appendChild(el('span','tag trial','trial')); li.appendChild(nm); li.appendChild(el('span','',x.waiver==='signed'?'waiver \u2713':'no waiver')); tl.appendChild(li); }); card.appendChild(tl); }
       if(c.going.length){ var ul=el('ul','names'); c.going.forEach(function(g){ var li=el('li',g.arrived?'ok':''); li.appendChild(el('span','',g.name)); li.appendChild(el('span','',g.arrived?'✓ here':'coming')); ul.appendChild(li); }); card.appendChild(ul); }
       list.appendChild(card);
     });
@@ -424,12 +444,13 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
 
   /* ----- trials ----- */
   function renderTrials(){
-    filters('tr-filters','tr',[['open','Open'],['New','New'],['Contacted','Contacted'],['Booked','Booked'],['Joined','Joined'],['all','All']],renderTrials);
+    filters('tr-filters','tr',[['open','Open'],['upcoming','Upcoming class'],['New','New'],['Contacted','Contacted'],['Joined','Joined'],['all','All']],renderTrials);
+    var todayIso=(function(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)})(new Date());
     var q=$('tr-q').value.trim().toLowerCase(), body=$('tr-body'); body.innerHTML='';
     var rows=D.trials.filter(function(t){
-      var okF=F.tr==='all'||(F.tr==='open'?['New','Contacted','Booked'].indexOf(t.status)>-1:t.status===F.tr);
+      var okF=F.tr==='all'||(F.tr==='open'?['New','Contacted'].indexOf(t.status)>-1:F.tr==='upcoming'?(!!t.class_date&&t.class_date>=todayIso&&['No-show','Not interested'].indexOf(t.status)<0):t.status===F.tr);
       return okF&&(!q||(t.name+' '+t.phone+' '+t.email+' '+t.program).toLowerCase().indexOf(q)>-1); });
-    if(!rows.length){ var tr=el('tr'), c=el('td','', 'No trial bookings here.'); c.colSpan=8; tr.appendChild(c); body.appendChild(tr); return; }
+    if(!rows.length){ var tr=el('tr'), c=el('td','', 'No trial bookings here.'); c.colSpan=9; tr.appendChild(c); body.appendChild(tr); return; }
     rows.forEach(function(t){
       var tr=el('tr',['No-show','Not interested'].indexOf(t.status)>-1?'dim':'');
       tr.appendChild(td(t.date)); tr.appendChild(td(t.name,t.experience));
@@ -437,6 +458,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       if(t.phone){ var a=el('a','',t.phone); a.href='tel:'+t.phone.replace(/[^\d+]/g,''); cc.appendChild(a); }
       if(t.email){ if(t.phone) cc.appendChild(el('br')); var e=el('a','',t.email); e.href='mailto:'+t.email; cc.appendChild(e); }
       tr.appendChild(cc); tr.appendChild(td(t.program));
+      tr.appendChild(classCell(t));
       tr.appendChild(waiverCell(t.waiver==='signed','',{kind:'trial',row:t.row,name:t.name},t.waiver_link,t.name));
       tr.appendChild(inviteCell(t));
       var sc=el('td'), sel=el('select'); sel.setAttribute('aria-label','Status for '+t.name);
@@ -452,6 +474,31 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     });
   }
   $('tr-q').addEventListener('input',renderTrials);
+
+  /* Trial class: pick one of the upcoming scheduled classes (or none). Choosing one moves New -> Contacted. */
+  function classCell(t){
+    var c=el('td'), sel=el('select','tr-class'); sel.setAttribute('aria-label','Trial class for '+t.name);
+    var none=el('option','','No class yet'); none.value=''; sel.appendChild(none);
+    var list=D.trial_classes||[], found=false;
+    list.forEach(function(x){
+      var o=el('option','',x.label); o.value=x.id;
+      if(t.class_date===x.date&&t.class_label&&t.class_label.indexOf(x.start+' \u00b7 '+x.cls)>-1){ o.selected=true; found=true; }
+      sel.appendChild(o);
+    });
+    if(t.class_label&&!found){ var past=el('option','',t.class_label); past.value='__keep'; past.selected=true; past.disabled=true; sel.insertBefore(past,sel.options[1]||null); }
+    var before=sel.value;
+    sel.addEventListener('change',function(){
+      var v=sel.value;
+      act({op:'trial',row:t.row,name:t.name,class_id:v},sel,v?t.name+': trial class set':t.name+': class cleared').then(function(ok){
+        if(!ok){ sel.value=before; return; }
+        var x=list.filter(function(y){return y.id===v})[0];
+        t.class_date=x?x.date:''; t.class_label=x?x.label:'';
+        if(x&&t.status==='New') t.status='Contacted';
+        load(false);
+      });
+    });
+    c.appendChild(sel); return c;
+  }
 
   /* ----- invite a trial to register (free: your own phone / WhatsApp / Google email / copy) ----- */
   function regLink(t){

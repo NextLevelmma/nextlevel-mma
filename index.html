@@ -364,6 +364,9 @@ footer .brand span,footer small{font-size:.875rem;color:var(--dim)}
             <option>MMA</option><option>Brazilian Jiu-Jitsu</option><option>Muay Thai</option><option>Wrestling</option><option>Kids &amp; Teens</option><option>Not sure yet</option>
           </select>
         </div>
+        <div class="field" id="nl-class-wrap" style="display:none"><label for="nl-class">Pick your trial class</label>
+          <select id="nl-class" name="class_id"><option value="">Not sure yet</option></select>
+        </div>
         <div class="field"><label for="nl-exp">Experience level</label>
           <select id="nl-exp" name="experience">
             <option>Brand new</option><option>Some training</option><option>Experienced / competitor</option>
@@ -439,16 +442,41 @@ footer .brand span,footer small{font-size:.875rem;color:var(--dim)}
     if(!/^https:\/\/script\.google\.com\//.test(api)){ fail.style.display='block'; return; }
     busy=true; btn.disabled=true; var label=btn.textContent; btn.textContent='Sending…';
     fetch(api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
-      body:JSON.stringify({action:'trial',name:v('name'),email:v('email'),phone:v('phone'),program:v('program'),experience:v('experience')})})
+      body:JSON.stringify({action:'trial',name:v('name'),email:v('email'),phone:v('phone'),program:v('program'),experience:v('experience'),class_id:document.getElementById('nl-class').value})})
       .then(function(r){ return r.json(); })
       .then(function(r){
         if(r&&r.ok){
-          var w=''; try{ if(r.waiver_link){ var u=new URL(r.waiver_link); w='?w='+encodeURIComponent(u.pathname+u.search); } }catch(e){}
-          location.href='/thanks.html'+w;
+          var q=[]; try{ if(r.waiver_link){ var u=new URL(r.waiver_link); q.push('w='+encodeURIComponent(u.pathname+u.search)); } }catch(e){}
+          if(r.trial_class) q.push('c='+encodeURIComponent(r.trial_class));
+          location.href='/thanks.html'+(q.length?'?'+q.join('&'):'');
         } else { throw new Error(r&&r.error); }
       })
       .catch(function(){ busy=false; btn.disabled=false; btn.textContent=label; fail.style.display='block'; });
   });
+})();
+// Trial class picker: real upcoming classes from the club schedule, filtered by the chosen program.
+(function(){
+  var api=((window.NLMMA_CMS||{}).checkinUrl||'').trim();
+  var wrap=document.getElementById('nl-class-wrap'), sel=document.getElementById('nl-class'), prog=document.getElementById('nl-program');
+  if(!wrap||!/^https:\/\/script\.google\.com\//.test(api)) return;
+  var ALL=[];
+  var ALIAS={'brazilian jiu-jitsu':['bjj','jiu','jitsu'],'kids & teens':['kid','teen','youth','junior'],'muay thai':['muay','thai','kickbox'],'wrestling':['wrestl'],'mma':['mma','mixed']};
+  function fits(c,p){ var n=c.cls.toLowerCase(), keys=ALIAS[p.toLowerCase()]; if(!keys) return true; return keys.some(function(k){return n.indexOf(k)>-1}); }
+  function fill(){
+    var keep=sel.value, p=prog.value, list=ALL.filter(function(c){return fits(c,p)});
+    if(!list.length) list=ALL;
+    while(sel.options.length>1) sel.remove(1);
+    list.forEach(function(c){
+      var o=document.createElement('option'); o.value=c.id; o.textContent=c.label; sel.appendChild(o);
+    });
+    sel.value=keep; if(sel.value!==keep) sel.value='';
+  }
+  fetch(api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'trial_classes'})})
+    .then(function(r){return r.json()}).then(function(r){
+      if(!r||!r.ok||!r.classes||!r.classes.length) return;
+      ALL=r.classes; fill(); wrap.style.display='';
+    }).catch(function(){});
+  prog.addEventListener('change',fill);
 })();
 </script>
 </body>
