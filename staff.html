@@ -234,6 +234,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     <div class="pane hidden" id="p-tools">
       <div class="tools">
         <a class="tool" id="tl-members" target="_blank" rel="noopener"><b>Members Google Sheet ↗</b><span>Add classes or change times (Schedule tab), set coach / admin PINs (Settings tab), fix raw data.</span></a>
+        <a class="tool hidden" id="tl-waivers" target="_blank" rel="noopener"><b>Signed waivers (Drive) ↗</b><span>A PDF of every signed waiver, named by date and participant.</span></a>
         <a class="tool" id="tl-content" target="_blank" rel="noopener"><b>Content Google Sheet ↗</b><span>Same text as the Website tab, for bulk edits. Add new rows only with the developer.</span></a>
         <a class="tool" href="https://github.com/NextLevelmma/nextlevel-mma" target="_blank" rel="noopener"><b>Website code (GitHub) ↗</b><span>Every change to the site, with history. The site updates a minute after each change.</span></a>
         <a class="tool" href="/checkin-poster.html" target="_blank" rel="noopener"><b>Print check-in sign ↗</b><span>QR code poster for the front door.</span></a>
@@ -242,7 +243,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
         <h3>How it works</h3>
         <ul>
           <li><b>New members</b> register at nextlevel-mma.com/register and show as <b>Pending</b> in Members. Approve or reject them there (coaches can too). You get an email for each one.</li>
-          <li><b>Waiver:</b> new members and trial bookings get the waiver link right away (on screen + email). Signed waivers are saved in the <b>Waivers</b> tab and emailed to you. Members can't check in until it's signed. <b>Not signed</b>? Use Email link or Copy link in Members/Trials. Paper waiver? Type <code>Signed (paper) 2026-12-12</code> in that member's waiver column. To turn the rule off, set <code>waiver_required</code> to FALSE in Settings.</li>
+          <li><b>Waiver:</b> new members and trial bookings get the waiver link right away (on screen + email). Signed waivers are saved in the <b>Waivers</b> tab, as a PDF in the Drive <b>Waivers</b> folder, and emailed to you. Members can't check in until it's signed. <b>Not signed</b>? Use Email link or Copy link in Members/Trials. Paper waiver? Type <code>Signed (paper) 2026-12-12</code> in that member's waiver column. To turn the rule off, set <code>waiver_required</code> to FALSE in Settings.</li>
           <li><b>Trials</b> come from the homepage. Invite them to register from the Trials tab; when they sign up, the trial turns <b>Joined</b> by itself.</li>
           <li><b>Classes</b> turn on/off in the Schedule tab here. To add a class or change times, use the Schedule tab of the Members sheet.</li>
           <li><b>Website text</b> changes in the Website tab and shows on the site within about 5 minutes.</li>
@@ -312,6 +313,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       if(r.role!=='admin'&&(tab==='schedule'||tab==='website'||tab==='tools')) tab='today';
       if(r.role==='admin'){
         var cfg=window.NLMMA_CMS||{};
+        var wf=$('tl-waivers'); if(/^https:\/\/drive\.google\.com\//.test(D.waiver_folder_url||'')){ wf.href=D.waiver_folder_url; wf.classList.remove('hidden'); } else wf.classList.add('hidden');
         [['tl-members',cfg.membersUrl],['tl-content',cfg.editUrl]].forEach(function(x){ var a=$(x[0]); if(/^https:\/\/docs\.google\.com\//.test(x[1]||'')){ a.href=x[1]; a.classList.remove('hidden'); } else a.classList.add('hidden'); });
       }
       renderAll(); show('view-dash');

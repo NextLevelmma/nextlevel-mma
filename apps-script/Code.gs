@@ -48,6 +48,8 @@
  *   door check-in and early check-in are blocked for anyone without a signed waiver.
  *   A paper waiver counts too: type "Signed (paper) <date>" in that member's waiver cell.
  *   The waiver text lives in WAIVER_SECTIONS below. If you change it, also change WAIVER_VERSION.
+ * v13: every signed waiver is also saved as a PDF in a "Waivers" folder next to this spreadsheet in Google Drive,
+ *   linked in the Waivers tab (pdf column) and attached to the signed-copy emails. Run setup once (Drive permission).
  *
  * Rows from v4 (no status) count as Approved. Run setup() once after updating to fill them in and add the dropdown.
  */
@@ -80,7 +82,8 @@ var DEFAULT_SITE_URL = 'https://nextlevel-mma.com';
 /* ---------- waiver ---------- */
 var WAIVERS = 'Waivers';
 var WAIVER_HEADERS = ['timestamp', 'date', 'type', 'participant', 'date_of_birth', 'minor', 'participant_dl', 'phone', 'email',
-                      'emergency_name', 'emergency_phone', 'guardian_name', 'guardian_dl', 'signature', 'waiver_version', 'device'];
+                      'emergency_name', 'emergency_phone', 'guardian_name', 'guardian_dl', 'signature', 'waiver_version', 'device', 'pdf'];
+var WAIVER_FOLDER_NAME = 'Waivers';
 var WAIVER_VERSION = '2026-12-v1';
 var WAIVER_ORG = 'Next Level MMA and Americans Imams Academy (AIA)';
 var WAIVER_TITLE = 'Mixed Martial Arts (MMA) Class Liability Waiver and Release Form';
@@ -127,7 +130,7 @@ function doPost(e) {
 }
 
 function doGet() {
-  return json({ ok: true, service: 'Next Level MMA check-in', version: 12 });
+  return json({ ok: true, service: 'Next Level MMA check-in', version: 13 });
 }
 
 /* ---------- actions ---------- */
@@ -485,14 +488,15 @@ function signWaiver(req) {
 
   var now = new Date(), stamp = Utilities.formatDate(now, tz, 'yyyy-MM-dd h:mm a');
   var kind = req.kind === 'trial' ? 'trial' : 'member';
-  var matched = false;
+  var matched = false, wrow = 0;
   var lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
     sheet(WAIVERS, WAIVER_HEADERS).appendRow([
       now, Utilities.formatDate(now, tz, 'yyyy-MM-dd'), kind, participant, dm[0], minor ? 'yes' : 'no', dl ? "'" + dl : '',
-      "'" + phone, email, emName, prettyPhone(emPhone), gName, gDl ? "'" + gDl : '', sig, WAIVER_VERSION, clean(req.ua, 200)
+      "'" + phone, email, emName, prettyPhone(emPhone), gName, gDl ? "'" + gDl : '', sig, WAIVER_VERSION, clean(req.ua, 200), ''
     ]);
+    wrow = sheet(WAIVERS, WAIVER_HEADERS).getLastRow();
     matched = markWaiverSigned(phone, nameKey(participant), email, 'Signed ' + stamp);
   } finally {
     lock.releaseLock();
@@ -506,15 +510,91 @@ function signWaiver(req) {
              '\nEmergency contact: ' + emName + ', ' + prettyPhone(emPhone) +
              (minor ? '\nParent/guardian: ' + gName + '\nParent/guardian driver license: ' + maskDl(gDl) : '') +
              '\nElectronic signature: ' + sig + '\n' + ESIGN_CONSENT + '\n\n----------------------------------------\n\n' + waiverPlain();
+  // PDF copy in Drive (Waivers folder). Never blocks the signature if Drive has a hiccup.
+  var pdf = null;
   try {
-    if (email) MailApp.sendEmail({ to: email, subject: 'Your signed waiver: Next Level MMA', body: body, name: 'Next Level MMA' });
+    pdf = saveWaiverPdf({ when: now, stamp: stamp, participant: participant, dob: dm[0], minor: minor, dl: dl, phone: phone, email: email,
+                          emName: emName, emPhone: emPhone, gName: gName, gDl: gDl, sig: sig, kind: kind });
+    if (pdf && wrow) sheet(WAIVERS, WAIVER_HEADERS).getRange(wrow, WAIVER_HEADERS.length).setValue(pdf.url);
+  } catch (e) {}
+  var att = pdf ? [pdf.blob] : [];
+  if (pdf) body = 'Signed copy (PDF) attached.\n\n' + body;
+  try {
+    if (email) MailApp.sendEmail({ to: email, subject: 'Your signed waiver: Next Level MMA', body: body, name: 'Next Level MMA', attachments: att });
   } catch (e) {}
   try {
     var to = PropertiesService.getScriptProperties().getProperty('ADMIN_EMAIL') || Session.getEffectiveUser().getEmail();
     if (to) MailApp.sendEmail({ to: to, subject: 'Waiver signed: ' + participant + (minor ? ' (minor, signed by ' + gName + ')' : ''),
-                                body: body, name: 'Next Level MMA', replyTo: email || undefined });
+                                body: body + (pdf ? '\n\nDrive copy: ' + pdf.url : ''), name: 'Next Level MMA', replyTo: email || undefined, attachments: att });
   } catch (e) {}
   return { ok: true, participant: participant, minor: minor, matched_member: matched, emailed: !!email };
+}
+
+/** The "Waivers" folder next to the Members spreadsheet (created once; id remembered). */
+function waiverFolder() {
+  var props = PropertiesService.getScriptProperties(), id = props.getProperty('WAIVER_FOLDER_ID');
+  if (id) { try { var f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (e) {} }
+  var ssFile = DriveApp.getFileById(SpreadsheetApp.getActiveSpreadsheet().getId());
+  var parents = ssFile.getParents(), parent = parents.hasNext() ? parents.next() : DriveApp.getRootFolder();
+  var found = parent.getFoldersByName(WAIVER_FOLDER_NAME);
+  var folder = found.hasNext() ? found.next() : parent.createFolder(WAIVER_FOLDER_NAME);
+  props.setProperty('WAIVER_FOLDER_ID', folder.getId());
+  return folder;
+}
+
+function htmlEsc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+/** Build the signed waiver as a PDF and save it to Drive/Waivers. Returns { url, blob }. License numbers: last 4 only. */
+function saveWaiverPdf(w) {
+  var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
+  var rows = [['Participant', w.participant], ['Date of birth', w.dob + (w.minor ? ' (under 18)' : '')]];
+  if (!w.minor) rows.push(['Driver license', maskDl(w.dl)]);
+  rows.push(['Phone', prettyPhone(w.phone)], ['Email', w.email || '-'], ['Emergency contact', w.emName + ', ' + prettyPhone(w.emPhone)]);
+  if (w.minor) rows.push(['Parent / guardian', w.gName], ['Parent / guardian driver license', maskDl(w.gDl)]);
+  rows.push(['Signed by', w.minor ? w.gName + ' (parent/guardian)' : w.participant], ['Signed on', w.stamp + ' (' + tz + ')'],
+            ['Waiver version', WAIVER_VERSION], ['Signed via', siteUrl() + '/waiver (' + (w.kind === 'trial' ? 'trial booking' : 'member') + ')']);
+  var html = '<html><head><meta charset="utf-8"><style>' +
+    'body{font-family:Arial,Helvetica,sans-serif;font-size:10.5pt;color:#111;line-height:1.45;margin:28px 36px}' +
+    '.brand{font-weight:bold;letter-spacing:2px;color:#FF5A1F;font-size:10pt}' +
+    'h1{font-size:14pt;text-align:center;margin:6px 0 14px;text-transform:uppercase}' +
+    'h2{font-size:11pt;margin:12px 0 3px}p{margin:0;white-space:pre-line}' +
+    '.final{margin-top:12px;font-weight:bold}' +
+    'table{border-collapse:collapse;width:100%;margin-top:6px}td{border:1px solid #bbb;padding:5px 8px;vertical-align:top}' +
+    'td.k{width:34%;background:#f3f3f3;font-weight:bold}' +
+    '.sig{font-family:"Brush Script MT","Segoe Script",cursive;font-style:italic;font-size:20pt;border-bottom:1px solid #111;padding:4px 2px;margin-top:6px}' +
+    '.small{font-size:8.5pt;color:#555;margin-top:6px}</style></head><body>' +
+    '<div class="brand">NEXT LEVEL MMA</div><h1>' + htmlEsc(WAIVER_TITLE) + '</h1>';
+  WAIVER_SECTIONS.forEach(function (x, i) {
+    if (x[0]) html += '<h2>' + htmlEsc(x[0]) + '</h2>';
+    html += '<p' + (!x[0] && i === WAIVER_SECTIONS.length - 1 ? ' class="final"' : '') + '>' + htmlEsc(x[1]) + '</p>';
+  });
+  html += '<h2 style="margin-top:18px">Signature</h2><table>' +
+    rows.map(function (r) { return '<tr><td class="k">' + htmlEsc(r[0]) + '</td><td>' + htmlEsc(r[1]) + '</td></tr>'; }).join('') + '</table>' +
+    '<div class="sig">' + htmlEsc(w.sig) + '</div>' +
+    '<p class="small">' + htmlEsc(ESIGN_CONSENT) + ' Typed electronic signature, agreed to on ' + htmlEsc(w.stamp) + '.</p></body></html>';
+  var name = Utilities.formatDate(w.when, tz, 'yyyy-MM-dd') + ' Waiver - ' + w.participant.replace(/[\\\/:*?"<>|]/g, '') + '.pdf';
+  var blob = Utilities.newBlob(html, 'text/html', 'waiver.html').getAs('application/pdf').setName(name);
+  var file = waiverFolder().createFile(blob);
+  return { url: file.getUrl(), blob: blob };
+}
+
+/** Admin tool (Run it from the editor): makes PDFs for any Waivers rows that don't have one yet. */
+function makeMissingWaiverPdfs() {
+  var sh = sheet(WAIVERS, WAIVER_HEADERS), last = sh.getLastRow(), made = 0;
+  if (last < 2) return 0;
+  var rows = sh.getRange(2, 1, last - 1, WAIVER_HEADERS.length).getValues();
+  var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
+  for (var i = 0; i < rows.length && made < 40; i++) {
+    var r = rows[i];
+    if (String(r[WAIVER_HEADERS.length - 1] || '').trim() || !String(r[3] || '').trim()) continue;
+    var when = r[0] instanceof Date ? r[0] : new Date();
+    var pdf = saveWaiverPdf({ when: when, stamp: Utilities.formatDate(when, tz, 'yyyy-MM-dd h:mm a'), participant: String(r[3]),
+      dob: r[4] instanceof Date ? Utilities.formatDate(r[4], tz, 'yyyy-MM-dd') : String(r[4]), minor: String(r[5]) === 'yes',
+      dl: String(r[6]), phone: normPhone(r[7]), email: String(r[8] || ''), emName: String(r[9]), emPhone: normPhone(r[10]),
+      gName: String(r[11] || ''), gDl: String(r[12] || ''), sig: String(r[13]), kind: String(r[2]) });
+    sh.getRange(i + 2, WAIVER_HEADERS.length).setValue(pdf.url); made++;
+  }
+  return made;
 }
 
 /** Mark Members rows (same phone + same name) and Trials rows (same phone or email) as signed. */
@@ -755,6 +835,10 @@ function staff(req) {
 
   var out = { ok: true, role: auth.role, roster: todayRoster(), members: members, attendance: attendance,
               trials: trials, trial_statuses: TRIAL_STATUSES, site_url: siteUrl(), waiver_required: waiverRequired() };
+  if (auth.role === 'admin') {
+    var wfid = PropertiesService.getScriptProperties().getProperty('WAIVER_FOLDER_ID');
+    out.waiver_folder_url = wfid ? 'https://drive.google.com/drive/folders/' + wfid : '';
+  }
   if (admin) {
     var schedule = [];
     var srows = sheet(SCHEDULE, SCHEDULE_HEADERS).getDataRange().getValues();
@@ -1256,6 +1340,9 @@ function setup() {
   wv.hideColumns(13); // guardian_dl
   if (!hasSetting('waiver_required')) st.appendRow(['waiver_required', 'TRUE', 'TRUE = members must sign the online waiver before they can check in. FALSE = waiver is optional.']);
   sheet(TRIALS, TRIAL_HEADERS);
+  // v13: Drive folder for PDF copies (asks for Drive permission the first time) + PDFs for anything signed before v13
+  waiverFolder();
+  makeMissingWaiverPdfs();
 
   MailApp.getRemainingDailyQuota(); // triggers the email permission prompt now
 }
