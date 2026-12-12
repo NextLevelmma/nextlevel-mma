@@ -42,6 +42,13 @@
  *
  * v11: the site moved to GitHub Pages; trial bookings now email the admin from here (Netlify Forms is gone).
  *
+ * v12: online LIABILITY WAIVER (nextlevel-mma.com/waiver). New members and trial bookings get the link as the next step
+ *   (on screen + by email). Signatures go to the Waivers tab (driver's license columns are hidden and never shown on the
+ *   website or in emails). Members' waiver column (N) becomes "Signed <date>". With Settings waiver_required = TRUE,
+ *   door check-in and early check-in are blocked for anyone without a signed waiver.
+ *   A paper waiver counts too: type "Signed (paper) <date>" in that member's waiver cell.
+ *   The waiver text lives in WAIVER_SECTIONS below. If you change it, also change WAIVER_VERSION.
+ *
  * Rows from v4 (no status) count as Approved. Run setup() once after updating to fill them in and add the dropdown.
  */
 
@@ -65,10 +72,38 @@ var SCHEDULE_HEADERS = ['day', 'start', 'end', 'class', 'coach', 'active'];
 var RSVP_HEADERS = ['timestamp', 'date', 'class_id', 'class', 'start', 'phone', 'name', 'status', 'arrived'];
 var SETTINGS_HEADERS = ['key', 'value', 'notes'];
 var TRIALS = 'Trials';
-var TRIAL_HEADERS = ['timestamp', 'date', 'name', 'email', 'phone', 'program', 'experience', 'status', 'notes'];
+var TRIAL_HEADERS = ['timestamp', 'date', 'name', 'email', 'phone', 'program', 'experience', 'status', 'notes', 'waiver'];
 var TRIAL_STATUSES = ['New', 'Contacted', 'Booked', 'Attended', 'Joined', 'No-show', 'Not interested'];
 var DEFAULT_CONTENT_SHEET_ID = '17odMCzccRPEmNmHqn9WY1KzuVoLY6pCy0NkltpGaBEM'; // NLMMA Content (admin@nextlevel-mma.com)
 var DEFAULT_SITE_URL = 'https://nextlevel-mma.com';
+
+/* ---------- waiver ---------- */
+var WAIVERS = 'Waivers';
+var WAIVER_HEADERS = ['timestamp', 'date', 'type', 'participant', 'date_of_birth', 'minor', 'participant_dl', 'phone', 'email',
+                      'emergency_name', 'emergency_phone', 'guardian_name', 'guardian_dl', 'signature', 'waiver_version', 'device'];
+var WAIVER_VERSION = '2026-12-v1';
+var WAIVER_ORG = 'Next Level MMA and Americans Imams Academy (AIA)';
+var WAIVER_TITLE = 'Mixed Martial Arts (MMA) Class Liability Waiver and Release Form';
+var WAIVER_SECTIONS = [
+  ['Waiver of Liability, Assumption of Risk, and Indemnity Agreement',
+   'In consideration of being allowed to participate in any way in the training, instruction, competition, and related activities ("Activities") conducted at or by ' + WAIVER_ORG + ', I, the undersigned participant (or legal guardian if under 18), acknowledge, understand, and agree to the following:'],
+  ['1. Acknowledgment of Risks',
+   'I understand and acknowledge that participation in Mixed Martial Arts (MMA) and related training involves inherent physical risks, including but not limited to:\n\u2022 Serious bodily injury\n\u2022 Strains, sprains, broken bones, head injuries\n\u2022 Permanent disability or death\n\u2022 Exposure to communicable diseases (including COVID-19)\nThese risks may be caused by my own actions or inactions, those of others participating in the activity, the conditions in which the activity takes place, or the negligence of the "Releasees" named below.'],
+  ['2. Release of Liability',
+   'I hereby release, waive, discharge, and covenant not to sue:\n\u2022 The Organization/Facility: ' + WAIVER_ORG + '\n\u2022 The Owners, Directors, Managers, and Employees\n\u2022 Instructors, Coaches, Volunteers, and Trainers\n\u2022 Other Participants and Students\n(hereinafter collectively referred to as the "Releasees") from any and all liability, claims, demands, losses, or damages on my account caused or alleged to be caused in whole or in part by the negligence of the Releasees or otherwise.'],
+  ['3. Assumption of Risk',
+   'I fully understand the nature of MMA Activities and I voluntarily assume all the risks, known and unknown, even if arising from the negligence of the Releasees or others, and assume full responsibility for my participation.'],
+  ['4. Indemnification',
+   'I agree to indemnify and hold harmless the Releasees from any and all claims, actions, suits, costs, expenses, damages, and liabilities, including attorney\u2019s fees, brought as a result of my participation in the Activities or any related events.'],
+  ['5. Medical Treatment',
+   'I hereby consent to receive medical treatment deemed necessary if I am injured or require medical attention during my participation in the Activities. I agree to be financially responsible for any costs incurred as a result of such treatment.'],
+  ['6. Photo/Video Release',
+   'I grant ' + WAIVER_ORG + ' and its representatives the right to take photographs or videos of me during training and events, and to use them for promotional or educational purposes without compensation or approval.'],
+  ['7. Severability',
+   'If any part of this agreement is found to be invalid or unenforceable, the remaining provisions will remain in full force and effect.'],
+  ['', 'I HAVE READ THIS WAIVER AND RELEASE OF LIABILITY, FULLY UNDERSTAND ITS TERMS, UNDERSTAND THAT I HAVE GIVEN UP SUBSTANTIAL RIGHTS BY SIGNING IT, AND SIGN IT FREELY AND VOLUNTARILY WITHOUT ANY INDUCEMENT.']
+];
+var ESIGN_CONSENT = 'I agree that typing my full name below is my electronic signature and has the same legal effect as a handwritten signature.';
 
 function doPost(e) {
   try {
@@ -83,6 +118,8 @@ function doPost(e) {
     if (req.action === 'trial') return json(trial(req));
     if (req.action === 'staff') return json(staff(req));
     if (req.action === 'staff_action') return json(staffAction(req));
+    if (req.action === 'waiver_text') return json(waiverText());
+    if (req.action === 'waiver') return json(signWaiver(req));
     return json({ ok: false, error: 'unknown_action' });
   } catch (err) {
     return json({ ok: false, error: 'server_error' });
@@ -90,7 +127,7 @@ function doPost(e) {
 }
 
 function doGet() {
-  return json({ ok: true, service: 'Next Level MMA check-in', version: 11 });
+  return json({ ok: true, service: 'Next Level MMA check-in', version: 12 });
 }
 
 /* ---------- actions ---------- */
@@ -121,7 +158,12 @@ function lookup(req) {
 
   var pending = live.filter(function (m) { return statusOf(m) === 'pending'; }).map(display);
   if (!approved.length) return { ok: true, found: true, status: 'pending', pending: pending };
-  var out = { ok: true, found: true, members: listView(approved), pending: pending };
+  var ready = approved.filter(waiverOk);
+  var needs = approved.filter(function (m) { return !waiverOk(m); }).map(function (m) {
+    return { key: memberKey(m.first_name, m.last_name), display: shortOrFull(m, approved), link: waiverLinkFor(m, 'm') };
+  });
+  if (!ready.length) return { ok: true, found: true, status: 'needs_waiver', needs_waiver: needs, pending: pending };
+  var out = { ok: true, found: true, members: listView(ready), pending: pending, needs_waiver: needs };
   if (req.today) { out.classes = todayClasses(); out.rsvps = rsvpsFor(phone); out.arrived = rsvpsFor(phone, true); }
   return out;
 }
@@ -169,15 +211,16 @@ function checkin(req) {
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var tz = ss.getSpreadsheetTimeZone();
-    var targets = [];
+    var targets = [], unsigned = [];
     (req.items || []).slice(0, MAX_FAMILY).forEach(function (it) {
       var k = String(it && it.key || '');
       var m = family.filter(function (x) {
         return isActive(x) && statusOf(x) === 'approved' && memberKey(x.first_name, x.last_name) === k;
       })[0];
+      if (m && !waiverOk(m)) { unsigned.push(display(m)); return; }
       if (m && !targets.some(function (t) { return t.m === m; })) targets.push({ m: m, cls: clean(it.cls, 60) || 'Unspecified' });
     });
-    if (!targets.length) return { ok: false, error: 'not_approved' };
+    if (!targets.length) return { ok: false, error: unsigned.length ? 'needs_waiver' : 'not_approved', names: unsigned };
 
     var recent = recentCheckins(phone);
     var now = new Date();
@@ -252,12 +295,20 @@ function register(req) {
     var fromTrial = false;
     try { fromTrial = markTrialJoined(phone, email); } catch (e) {}
     if (fromTrial) newRow[8] = 'Registered online (from trial)';
+    var signed = '';
+    try { signed = waiverOnFile(phone, key, email); } catch (e) {}
+    newRow[COL.waiver - 1] = signed || 'Not signed yet';
     sheet(MEMBERS, MEMBER_HEADERS).appendRow(newRow);
   } finally {
     lock.releaseLock();
   }
   notifyAdmin(first + ' ' + last, phone, clean(req.program, 60), clean(req.parent, 60));
-  return { ok: true, status: 'pending', display: display({ first_name: first, last_name: last }) };
+  var m = { phone: phone, first_name: first, last_name: last, email: email, parent_name: clean(req.parent, 60), program: clean(req.program, 60) };
+  var wl = waiverLinkFor(m, 'm');
+  var needWaiver = !/^signed/i.test(String(newRow[COL.waiver - 1]));
+  if (needWaiver && email) sendWaiverLink(email, first, wl, true);
+  return { ok: true, status: 'pending', display: display({ first_name: first, last_name: last }),
+           waiver_signed: !needWaiver, waiver_link: needWaiver ? wl : '' };
 }
 
 /* ---------- trial bookings ---------- */
@@ -285,18 +336,25 @@ function trial(req) {
       var cutoff = Date.now() - 10 * 60000;
       for (var i = 0; i < recent.length; i++) {
         if (recent[i][0] instanceof Date && recent[i][0].getTime() >= cutoff &&
-            (String(recent[i][3]).toLowerCase() === key || normPhone(recent[i][4]) === key)) return { ok: true, duplicate: true };
+            (String(recent[i][3]).toLowerCase() === key || normPhone(recent[i][4]) === key)) {
+          return { ok: true, duplicate: true, waiver_link: trialWaiverLink(name, email, phone, clean(req.program, 60)) };
+        }
       }
     }
     var now = new Date();
     var shownPhone = phone.length === 10 ? prettyPhone(phone) : clean(req.phone, 30);
+    var nk = nameKey(name);
+    var signed = '';
+    try { signed = waiverOnFile(phone, nk, email, true); } catch (e) {}
     sh.appendRow([now, Utilities.formatDate(now, tz, 'yyyy-MM-dd'), name, email, shownPhone,
-                  clean(req.program, 60), clean(req.experience, 60), 'New', '']);
+                  clean(req.program, 60), clean(req.experience, 60), 'New', '', signed || 'Not signed yet']);
   } finally {
     lock.releaseLock();
   }
   notifyTrial(name, email, shownPhone, clean(req.program, 60), clean(req.experience, 60));
-  return { ok: true };
+  var tl = trialWaiverLink(name, email, phone, clean(req.program, 60));
+  if (!signed && email) sendWaiverLink(email, name.split(/\s+/)[0], tl, false);
+  return { ok: true, waiver_signed: !!signed, waiver_link: signed ? '' : tl };
 }
 
 function notifyTrial(name, email, phone, program, experience) {
@@ -344,6 +402,175 @@ function markTrialJoined(phone, email) {
   return found;
 }
 
+/* ---------- liability waiver ---------- */
+
+function waiverRequired() { return String(settingValue('waiver_required')).trim().toUpperCase() !== 'FALSE'; }
+
+/** Signed waiver on this member row? ("Signed ..." in the waiver column). With the setting off, everyone passes. */
+function waiverOk(m, ignoreSetting) {
+  if (!ignoreSetting && !waiverRequired()) return true;
+  return /^signed/i.test(String(m.waiver || '').trim());
+}
+
+function linkWith(path, pairs) {
+  var q = pairs.filter(function (x) { return String(x[1] || '').trim(); })
+    .map(function (x) { return x[0] + '=' + encodeURIComponent(String(x[1]).trim()); });
+  return siteUrl() + path + (q.length ? '?' + q.join('&') : '');
+}
+
+/** Personal waiver link for a member row: participant name, phone, email, parent prefilled. */
+function waiverLinkFor(m, t) {
+  return linkWith('/waiver', [['t', t || 'm'], ['n', fullName(m)], ['phone', normPhone(m.phone)], ['e', m.email], ['g', m.parent_name], ['pr', m.program]]);
+}
+
+function trialWaiverLink(name, email, phone, program) {
+  return linkWith('/waiver', [['t', 't'], ['n', name], ['phone', normPhone(phone)], ['e', email], ['pr', program]]);
+}
+
+/** The waiver text the /waiver page shows (single source of truth, so the copy emailed matches what was signed). */
+function waiverText() {
+  return { ok: true, version: WAIVER_VERSION, title: WAIVER_TITLE, org: WAIVER_ORG,
+           sections: WAIVER_SECTIONS.map(function (x) { return { heading: x[0], text: x[1] }; }), esign: ESIGN_CONSENT };
+}
+
+function waiverPlain() {
+  return WAIVER_TITLE.toUpperCase() + '\n\n' + WAIVER_SECTIONS.map(function (x) {
+    return (x[0] ? x[0] + '\n' : '') + x[1];
+  }).join('\n\n');
+}
+
+function nameKey(s) { return String(s || '').trim().toLowerCase().replace(/\s+/g, ' '); }
+function cleanDl(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').substring(0, 20); }
+function maskDl(s) { s = String(s || ''); return s ? '****' + s.slice(-4) : '-'; }
+
+/**
+ * { kind: 'member'|'trial', first, last, dob: 'YYYY-MM-DD', dl, phone, email, em_name, em_phone,
+ *   g_name, g_dl, signature, agree: true, esign: true, version, ua }
+ * Under 18: the parent/guardian signs (their name + license); otherwise the participant signs.
+ */
+function signWaiver(req) {
+  if (!rateOk('wv', MAX_REGISTERS_PER_HOUR, 3600)) return { ok: false, error: 'busy' };
+  if (String(req.version || '') !== WAIVER_VERSION) return { ok: false, error: 'old_version' };
+  var first = clean(req.first, 40), last = clean(req.last, 40);
+  var phone = normPhone(req.phone), email = clean(req.email, 100);
+  var emName = clean(req.em_name, 80), emPhone = normPhone(req.em_phone);
+  if (!first || !last) return { ok: false, error: 'missing_name' };
+  if (phone.length !== 10) return { ok: false, error: 'bad_phone' };
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: 'bad_email' };
+  if (!emName || emPhone.length !== 10) return { ok: false, error: 'missing_emergency' };
+  if (req.agree !== true || req.esign !== true) return { ok: false, error: 'missing_agree' };
+
+  var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
+  var dm = String(req.dob || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!dm) return { ok: false, error: 'bad_dob' };
+  var today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd').split('-').map(Number);
+  var y = Number(dm[1]), mo = Number(dm[2]), d = Number(dm[3]);
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return { ok: false, error: 'bad_dob' };
+  var age = today[0] - y - ((today[1] < mo || (today[1] === mo && today[2] < d)) ? 1 : 0);
+  if (age < 2 || age > 110) return { ok: false, error: 'bad_dob' };
+  var minor = age < 18;
+
+  var participant = first + ' ' + last;
+  var dl = cleanDl(req.dl), gName = clean(req.g_name, 80), gDl = cleanDl(req.g_dl);
+  var sig = clean(req.signature, 80);
+  if (minor) {
+    if (!gName) return { ok: false, error: 'missing_guardian' };
+    if (gDl.length < 4) return { ok: false, error: 'missing_guardian_dl' };
+    if (nameKey(sig) !== nameKey(gName)) return { ok: false, error: 'signature_mismatch' };
+  } else {
+    if (dl.length < 4) return { ok: false, error: 'missing_dl' };
+    if (nameKey(sig) !== nameKey(participant)) return { ok: false, error: 'signature_mismatch' };
+    gName = ''; gDl = '';
+  }
+
+  var now = new Date(), stamp = Utilities.formatDate(now, tz, 'yyyy-MM-dd h:mm a');
+  var kind = req.kind === 'trial' ? 'trial' : 'member';
+  var matched = false;
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    sheet(WAIVERS, WAIVER_HEADERS).appendRow([
+      now, Utilities.formatDate(now, tz, 'yyyy-MM-dd'), kind, participant, dm[0], minor ? 'yes' : 'no', dl ? "'" + dl : '',
+      "'" + phone, email, emName, prettyPhone(emPhone), gName, gDl ? "'" + gDl : '', sig, WAIVER_VERSION, clean(req.ua, 200)
+    ]);
+    matched = markWaiverSigned(phone, nameKey(participant), email, 'Signed ' + stamp);
+  } finally {
+    lock.releaseLock();
+  }
+
+  // Signed copies: to the signer (if they gave an email) and to the admin. License numbers are masked.
+  var body = 'Signed online at ' + siteUrl() + '/waiver on ' + stamp + ' (waiver version ' + WAIVER_VERSION + ').\n\n' +
+             'Participant: ' + participant + '\nDate of birth: ' + dm[0] + (minor ? ' (under 18)' : '') +
+             (minor ? '' : '\nDriver license: ' + maskDl(dl)) +
+             '\nPhone: ' + prettyPhone(phone) + '\nEmail: ' + (email || '-') +
+             '\nEmergency contact: ' + emName + ', ' + prettyPhone(emPhone) +
+             (minor ? '\nParent/guardian: ' + gName + '\nParent/guardian driver license: ' + maskDl(gDl) : '') +
+             '\nElectronic signature: ' + sig + '\n' + ESIGN_CONSENT + '\n\n----------------------------------------\n\n' + waiverPlain();
+  try {
+    if (email) MailApp.sendEmail({ to: email, subject: 'Your signed waiver: Next Level MMA', body: body, name: 'Next Level MMA' });
+  } catch (e) {}
+  try {
+    var to = PropertiesService.getScriptProperties().getProperty('ADMIN_EMAIL') || Session.getEffectiveUser().getEmail();
+    if (to) MailApp.sendEmail({ to: to, subject: 'Waiver signed: ' + participant + (minor ? ' (minor, signed by ' + gName + ')' : ''),
+                                body: body, name: 'Next Level MMA', replyTo: email || undefined });
+  } catch (e) {}
+  return { ok: true, participant: participant, minor: minor, matched_member: matched, emailed: !!email };
+}
+
+/** Mark Members rows (same phone + same name) and Trials rows (same phone or email) as signed. */
+function markWaiverSigned(phone, key, email, value) {
+  var matched = false;
+  var msh = sheet(MEMBERS, MEMBER_HEADERS), mrows = msh.getDataRange().getValues();
+  for (var i = 1; i < mrows.length; i++) {
+    if (normPhone(mrows[i][0]) === phone && memberKey(mrows[i][1], mrows[i][2]) === key) {
+      msh.getRange(i + 1, COL.waiver).setValue(value); matched = true;
+    }
+  }
+  var tsh = sheet(TRIALS, TRIAL_HEADERS), trows = tsh.getDataRange().getValues();
+  email = String(email || '').toLowerCase();
+  for (var j = 1; j < trows.length; j++) {
+    if ((phone && normPhone(trows[j][4]) === phone) || (email && String(trows[j][3]).toLowerCase() === email)) {
+      tsh.getRange(j + 1, 10).setValue(value);
+    }
+  }
+  return matched;
+}
+
+/**
+ * Already signed before registering / booking? Returns "Signed <date>" or ''.
+ * Exact name + phone match; for a trial (loose) any waiver from the same phone or email counts.
+ */
+function waiverOnFile(phone, key, email, loose) {
+  var sh = sheet(WAIVERS, WAIVER_HEADERS), last = sh.getLastRow();
+  if (last < 2) return '';
+  var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
+  var rows = sh.getRange(2, 1, last - 1, 9).getValues();
+  email = String(email || '').toLowerCase();
+  for (var i = rows.length - 1; i >= 0; i--) {
+    var r = rows[i];
+    var samePhone = phone && normPhone(r[7]) === phone;
+    var hit = loose ? (samePhone || (email && String(r[8]).toLowerCase() === email)) : (samePhone && nameKey(r[3]) === key);
+    if (hit) return 'Signed ' + (r[0] instanceof Date ? Utilities.formatDate(r[0], tz, 'yyyy-MM-dd h:mm a') : String(r[1]));
+  }
+  return '';
+}
+
+function sendWaiverLink(to, first, link, member) {
+  try {
+    MailApp.sendEmail({
+      to: to,
+      subject: 'Next step: sign your Next Level MMA waiver',
+      body: 'Hi ' + (first || 'there') + ',\n\n' +
+            (member ? 'Thanks for registering with Next Level MMA! ' : 'Thanks for booking a trial class at Next Level MMA! ') +
+            'Before your first class, please sign the liability waiver online (about 2 minutes):\n\n' + link + '\n\n' +
+            'A parent or guardian signs for anyone under 18. ' +
+            (member ? 'You can check in once a coach approves you and your waiver is signed.' : 'Please sign it before you come in.') +
+            '\n\nSee you on the mats,\nNext Level MMA',
+      name: 'Next Level MMA'
+    });
+  } catch (e) { /* never block sign-up on email */ }
+}
+
 /* ---------- website content (NLMMA Content sheet) ---------- */
 
 function contentSheet() {
@@ -388,7 +615,7 @@ function rsvp(req) {
     var m = family.filter(function (x) {
       return isActive(x) && statusOf(x) === 'approved' && memberKey(x.first_name, x.last_name) === String(k);
     })[0];
-    if (m && people.indexOf(m) < 0) people.push(m);
+    if (m && waiverOk(m) && people.indexOf(m) < 0) people.push(m);
   });
   if (!people.length) return { ok: false, error: 'not_approved' };
 
@@ -488,11 +715,14 @@ function staff(req) {
     if (!String(o.first_name || '').trim()) continue;
     var m = { row: i + 1, name: fullName(o), program: String(o.program || ''), parent: String(o.parent_name || ''),
               status: statusOf(o), active: isActive(o), joined: fmt(o.joined, 'yyyy-MM-dd'),
-              from_trial: String(o.notes || '').indexOf('from trial') > -1 };
+              from_trial: String(o.notes || '').indexOf('from trial') > -1,
+              waiver: waiverOk(o, true) ? 'signed' : '', waiver_note: /^signed/i.test(String(o.waiver || '')) ? String(o.waiver) : '',
+              minor: !!String(o.parent_name || '').trim() };
     if (admin) {
       m.phone = prettyPhone(normPhone(o.phone)); m.key = normPhone(o.phone);
       m.email = String(o.email || ''); m.emergency = String(o.emergency_contact || '');
       m.has_pin = !!String(o.pin_hash || '').trim(); m.notes = String(o.notes || '');
+      m.waiver_link = waiverLinkFor(o, 'm');
     }
     members.push(m);
   }
@@ -518,11 +748,13 @@ function staff(req) {
     if (!String(x[2] || '').trim()) continue;
     trials.push({ row: t + 1, date: dateKey(x[1], tz) || fmt(x[0], 'yyyy-MM-dd'), name: String(x[2]), email: String(x[3] || ''),
                   phone: String(x[4] || ''), program: String(x[5] || ''), experience: String(x[6] || ''),
-                  status: String(x[7] || 'New'), notes: String(x[8] || '') });
+                  status: String(x[7] || 'New'), notes: String(x[8] || ''),
+                  waiver: /^signed/i.test(String(x[9] || '')) ? 'signed' : '',
+                  waiver_link: trialWaiverLink(String(x[2]), String(x[3] || ''), normPhone(x[4]), String(x[5] || '')) });
   }
 
   var out = { ok: true, role: auth.role, roster: todayRoster(), members: members, attendance: attendance,
-              trials: trials, trial_statuses: TRIAL_STATUSES, site_url: siteUrl() };
+              trials: trials, trial_statuses: TRIAL_STATUSES, site_url: siteUrl(), waiver_required: waiverRequired() };
   if (admin) {
     var schedule = [];
     var srows = sheet(SCHEDULE, SCHEDULE_HEADERS).getDataRange().getValues();
@@ -585,6 +817,27 @@ function staffAction(req) {
         name: 'Next Level MMA'
       });
       if (String(t[7] || 'New') === 'New') ish.getRange(irow, 8).setValue('Contacted');
+      return { ok: true };
+    }
+    if (op === 'waiver_email') {
+      var isTrial = req.kind === 'trial';
+      var wsh = isTrial ? sheet(TRIALS, TRIAL_HEADERS) : sheet(MEMBERS, MEMBER_HEADERS);
+      var wrow = Number(req.row);
+      if (!(wrow >= 2 && wrow <= wsh.getLastRow())) return { ok: false, error: 'changed' };
+      var wv = wsh.getRange(wrow, 1, 1, isTrial ? TRIAL_HEADERS.length : MEMBER_HEADERS.length).getValues()[0];
+      var wto, wfirst, wlink;
+      if (isTrial) {
+        if (String(wv[2]) !== String(req.name || '')) return { ok: false, error: 'changed' };
+        wto = String(wv[3] || '').trim(); wfirst = String(wv[2]).trim().split(/\s+/)[0];
+        wlink = trialWaiverLink(String(wv[2]), wto, normPhone(wv[4]), String(wv[5] || ''));
+      } else {
+        var wo = {}; MEMBER_HEADERS.forEach(function (h, j) { wo[h] = wv[j]; });
+        if (fullName(wo) !== String(req.name || '')) return { ok: false, error: 'changed' };
+        wto = String(wo.email || '').trim(); wfirst = String(wo.parent_name || '').trim().split(/\s+/)[0] || String(wo.first_name).trim();
+        wlink = waiverLinkFor(wo, 'm');
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(wto)) return { ok: false, error: 'no_email' };
+      sendWaiverLink(wto, wfirst, wlink, !isTrial);
       return { ok: true };
     }
     if (op === 'member_status') {
@@ -994,6 +1247,15 @@ function setup() {
   tr.getRange(2, 8, trMax - 1, 1).setDataValidation(
     SpreadsheetApp.newDataValidation().requireValueInList(TRIAL_STATUSES, true).setAllowInvalid(true).build());
   tr.setFrozenRows(1);
+
+  // v12: waivers
+  var wv = sheet(WAIVERS, WAIVER_HEADERS);
+  wv.setFrozenRows(1);
+  wv.getRange('H:H').setNumberFormat('@');
+  wv.hideColumns(7);  // participant_dl
+  wv.hideColumns(13); // guardian_dl
+  if (!hasSetting('waiver_required')) st.appendRow(['waiver_required', 'TRUE', 'TRUE = members must sign the online waiver before they can check in. FALSE = waiver is optional.']);
+  sheet(TRIALS, TRIAL_HEADERS);
 
   MailApp.getRemainingDailyQuota(); // triggers the email permission prompt now
 }

@@ -19,3 +19,9 @@ Static site on **GitHub Pages** (custom domain in `CNAME`). Every push to `main`
 
 ## Approving members
 Members tab, column J `status`: Pending → Approved / Rejected. Forgot PIN: clear that phone's `pin_hash` (column K, hidden).
+
+## Liability waiver (v12)
+- `/waiver` shows the coach's waiver (text lives in `apps-script/Code.gs` → `WAIVER_SECTIONS`; change `WAIVER_VERSION` when the text changes).
+- New members and trial bookings get the waiver link on screen and by email. Under 18: a parent/guardian signs.
+- Signatures go to the **Waivers** tab (license columns hidden; never shown on the site or in emails). Signer + admin get an emailed copy.
+- With Settings `waiver_required` = TRUE, door and early check-in need a signed waiver. Paper waiver: type `Signed (paper) <date>` in the member's waiver column.

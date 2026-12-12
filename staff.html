@@ -105,6 +105,8 @@ td input[type=text]{width:100%;min-width:160px}
 .invite{display:flex;flex-wrap:wrap;gap:.375rem}
 .invite a,.invite button{text-decoration:none}
 .tag.trial{background:#1E2A3B;color:#8FC1FF;margin-left:.375rem}
+.tag.wv-ok{background:#1F3B26;color:#7BD88F}.tag.wv-no{background:#3B1A14;color:#FF9C85}
+.wv-cell{display:flex;flex-direction:column;gap:.375rem;align-items:flex-start}
 .web-sec{display:flex;flex-direction:column;gap:.75rem;background:var(--surface);border:1px solid var(--line);padding:1rem 1.125rem}
 .web-sec h3{margin:0;font-size:.8125rem;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
 .web-f{display:flex;flex-direction:column;gap:.25rem}
@@ -191,7 +193,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
         <span id="tr-filters"></span>
       </div>
       <div class="tbl-wrap" style="margin-top:.75rem"><table>
-        <thead><tr><th>Date</th><th>Name</th><th>Contact</th><th>Program</th><th>Invite to register</th><th>Status</th><th>Notes</th></tr></thead>
+        <thead><tr><th>Date</th><th>Name</th><th>Contact</th><th>Program</th><th>Waiver</th><th>Invite to register</th><th>Status</th><th>Notes</th></tr></thead>
         <tbody id="tr-body"></tbody></table></div>
     </div>
 
@@ -240,6 +242,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
         <h3>How it works</h3>
         <ul>
           <li><b>New members</b> register at nextlevel-mma.com/register and show as <b>Pending</b> in Members. Approve or reject them there (coaches can too). You get an email for each one.</li>
+          <li><b>Waiver:</b> new members and trial bookings get the waiver link right away (on screen + email). Signed waivers are saved in the <b>Waivers</b> tab and emailed to you. Members can't check in until it's signed. <b>Not signed</b>? Use Email link or Copy link in Members/Trials. Paper waiver? Type <code>Signed (paper) 2026-12-12</code> in that member's waiver column. To turn the rule off, set <code>waiver_required</code> to FALSE in Settings.</li>
           <li><b>Trials</b> come from the homepage. Invite them to register from the Trials tab; when they sign up, the trial turns <b>Joined</b> by itself.</li>
           <li><b>Classes</b> turn on/off in the Schedule tab here. To add a class or change times, use the Schedule tab of the Members sheet.</li>
           <li><b>Website text</b> changes in the Website tab and shows on the site within about 5 minutes.</li>
@@ -279,7 +282,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     if(r.error==='bad_pin') return 'Wrong PIN. '+r.left+(r.left===1?' try':' tries')+' left.';
     if(r.error==='changed') return 'That row changed in the Sheet. Refreshing, then try again.';
     if(r.error==='admin_only') return 'Only the admin can do that.';
-    if(r.error==='no_email') return 'This trial has no email address. Use Text, WhatsApp or Copy.';
+    if(r.error==='no_email') return 'No email address on file. Use Copy, Text or WhatsApp instead.';
     return 'Could not load. Check your signal and try again.';
   }
   function api(body){
@@ -356,23 +359,24 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
   /* ----- members ----- */
   function mState(m){ return !m.active?'paused':m.status; }
   function renderMembers(){
-    var counts={pending:0,approved:0,rejected:0,paused:0};
-    D.members.forEach(function(m){ counts[mState(m)]++; });
+    var counts={pending:0,approved:0,rejected:0,paused:0,nowaiver:0};
+    D.members.forEach(function(m){ counts[mState(m)]++; if(noWaiver(m)) counts.nowaiver++; });
     var st=$('m-stats'); st.innerHTML='';
-    [['approved','Active members'],['pending','Waiting approval'],['paused','Paused'],['rejected','Rejected']].forEach(function(x){
+    [['approved','Active members'],['pending','Waiting approval'],['nowaiver','Waiver missing'],['paused','Paused']].forEach(function(x){
       var s=el('div','stat'); s.appendChild(el('b','',String(counts[x[0]]))); s.appendChild(el('span','',x[1])); st.appendChild(s); });
-    filters('m-filters','m',[['pending','Pending ('+counts.pending+')'],['approved','Approved'],['paused','Paused'],['rejected','Rejected'],['all','All']],renderMembers);
+    filters('m-filters','m',[['pending','Pending ('+counts.pending+')'],['approved','Approved'],['nowaiver','No waiver ('+counts.nowaiver+')'],['paused','Paused'],['rejected','Rejected'],['all','All']],renderMembers);
     var head=$('m-head'); head.innerHTML='';
-    var hr=el('tr'); ['Name','Program','Status','Joined'].concat(admin()?['Contact','Emergency']:[]).concat(['Actions']).forEach(function(h){hr.appendChild(el('th','',h))}); head.appendChild(hr);
+    var hr=el('tr'); ['Name','Program','Status','Waiver','Joined'].concat(admin()?['Contact','Emergency']:[]).concat(['Actions']).forEach(function(h){hr.appendChild(el('th','',h))}); head.appendChild(hr);
     var q=$('m-q').value.trim().toLowerCase(), body=$('m-body'); body.innerHTML='';
-    var rows=D.members.filter(function(m){ return (F.m==='all'||mState(m)===F.m) && (!q||(m.name+' '+m.program+' '+(m.phone||'')+' '+(m.email||'')).toLowerCase().indexOf(q)>-1); });
+    var rows=D.members.filter(function(m){ return (F.m==='all'||mState(m)===F.m||(F.m==='nowaiver'&&noWaiver(m))) && (!q||(m.name+' '+m.program+' '+(m.phone||'')+' '+(m.email||'')).toLowerCase().indexOf(q)>-1); });
     rows.sort(function(a,b){return a.name.localeCompare(b.name)});
-    if(!rows.length){ var tr=el('tr'), c=el('td','', 'No members here.'); c.colSpan=7; tr.appendChild(c); body.appendChild(tr); return; }
+    if(!rows.length){ var tr=el('tr'), c=el('td','', 'No members here.'); c.colSpan=8; tr.appendChild(c); body.appendChild(tr); return; }
     rows.forEach(function(m){
       var tr=el('tr',mState(m)==='paused'||m.status==='rejected'?'dim':'');
       tr.appendChild(td(m.name,m.parent?'Parent: '+m.parent:''));
       tr.appendChild(td(m.program||'—'));
       var sc=el('td'); sc.appendChild(el('span','tag '+mState(m),mState(m))); if(m.from_trial) sc.appendChild(el('span','tag trial','from trial')); tr.appendChild(sc);
+      tr.appendChild(waiverCell(m.waiver==='signed',m.waiver_note,{kind:'member',row:m.row,name:m.name},m.waiver_link,m.name));
       tr.appendChild(td(m.joined));
       if(admin()){ tr.appendChild(td(m.phone,m.email||'')); tr.appendChild(td(m.emergency||'\u2014')); }
       var ac=el('td'), box=el('div','act');
@@ -392,6 +396,30 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
   }
   $('m-q').addEventListener('input',renderMembers);
 
+  /* ----- waiver ----- */
+  function noWaiver(m){ return m.waiver!=='signed'&&m.status!=='rejected'&&m.active; }
+  function waiverCell(signed,note,who,link,name){
+    var c=el('td'), box=el('div','wv-cell');
+    if(signed){ var t=el('span','tag wv-ok','Signed \u2713'); if(note) t.title=note; box.appendChild(t); c.appendChild(box); return c; }
+    box.appendChild(el('span','tag wv-no','Not signed'));
+    var row=el('div','act');
+    var em=el('button','mini','Email link'); em.type='button';
+    em.addEventListener('click',function(){ if(!confirm('Email the waiver link for '+name+' from admin@nextlevel-mma.com?')) return;
+      act(Object.assign({op:'waiver_email'},who),em,'Waiver link emailed'); });
+    row.appendChild(em);
+    if(link){
+      var msg='Hi! Please sign the Next Level MMA waiver for '+name+' before class (about 2 minutes): '+link;
+      var cp=el('button','mini','Copy link'); cp.type='button';
+      cp.addEventListener('click',function(){
+        var done=function(){ toast('Waiver message + link copied.'); };
+        if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(msg).then(done,function(){ prompt('Copy this message:',msg); });
+        else prompt('Copy this message:',msg);
+      });
+      row.appendChild(cp);
+    }
+    box.appendChild(row); c.appendChild(box); return c;
+  }
+
   /* ----- trials ----- */
   function renderTrials(){
     filters('tr-filters','tr',[['open','Open'],['New','New'],['Contacted','Contacted'],['Booked','Booked'],['Joined','Joined'],['all','All']],renderTrials);
@@ -399,7 +427,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     var rows=D.trials.filter(function(t){
       var okF=F.tr==='all'||(F.tr==='open'?['New','Contacted','Booked'].indexOf(t.status)>-1:t.status===F.tr);
       return okF&&(!q||(t.name+' '+t.phone+' '+t.email+' '+t.program).toLowerCase().indexOf(q)>-1); });
-    if(!rows.length){ var tr=el('tr'), c=el('td','', 'No trial bookings here.'); c.colSpan=7; tr.appendChild(c); body.appendChild(tr); return; }
+    if(!rows.length){ var tr=el('tr'), c=el('td','', 'No trial bookings here.'); c.colSpan=8; tr.appendChild(c); body.appendChild(tr); return; }
     rows.forEach(function(t){
       var tr=el('tr',['No-show','Not interested'].indexOf(t.status)>-1?'dim':'');
       tr.appendChild(td(t.date)); tr.appendChild(td(t.name,t.experience));
@@ -407,6 +435,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       if(t.phone){ var a=el('a','',t.phone); a.href='tel:'+t.phone.replace(/[^\d+]/g,''); cc.appendChild(a); }
       if(t.email){ if(t.phone) cc.appendChild(el('br')); var e=el('a','',t.email); e.href='mailto:'+t.email; cc.appendChild(e); }
       tr.appendChild(cc); tr.appendChild(td(t.program));
+      tr.appendChild(waiverCell(t.waiver==='signed','',{kind:'trial',row:t.row,name:t.name},t.waiver_link,t.name));
       tr.appendChild(inviteCell(t));
       var sc=el('td'), sel=el('select'); sel.setAttribute('aria-label','Status for '+t.name);
       D.trial_statuses.forEach(function(s){ var o=el('option','',s); if(s===t.status) o.selected=true; sel.appendChild(o); });

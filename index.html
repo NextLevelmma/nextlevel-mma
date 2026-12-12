@@ -387,6 +387,7 @@ footer .brand span,footer small{font-size:.875rem;color:var(--dim)}
       <a data-cms-link="tiktok_url" href="https://tiktok.com/">TikTok</a>
       <a data-cms-link="youtube_url" href="https://youtube.com/">YouTube</a>
       <a href="/checkin">Attendance - Check in</a>
+      <a href="/waiver">Liability waiver</a>
       <a href="/staff">Staff</a>
     </div>
     <small>© 2026 Next Level MMA. All rights reserved.</small>
@@ -440,7 +441,12 @@ footer .brand span,footer small{font-size:.875rem;color:var(--dim)}
     fetch(api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
       body:JSON.stringify({action:'trial',name:v('name'),email:v('email'),phone:v('phone'),program:v('program'),experience:v('experience')})})
       .then(function(r){ return r.json(); })
-      .then(function(r){ if(r&&r.ok){ location.href='/thanks.html'; } else { throw new Error(r&&r.error); } })
+      .then(function(r){
+        if(r&&r.ok){
+          var w=''; try{ if(r.waiver_link){ var u=new URL(r.waiver_link); w='?w='+encodeURIComponent(u.pathname+u.search); } }catch(e){}
+          location.href='/thanks.html'+w;
+        } else { throw new Error(r&&r.error); }
+      })
       .catch(function(){ busy=false; btn.disabled=false; btn.textContent=label; fail.style.display='block'; });
   });
 })();

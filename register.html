@@ -104,7 +104,8 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     <div class="done-icon" aria-hidden="true"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#0F0F0F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></div>
     <h1>Registered</h1>
     <p class="sub" id="done-text"></p>
-    <div class="note">You can't check in until a coach approves you. We'll let you know, or ask at the front desk.</div>
+    <a class="btn" id="btn-waiver" href="/waiver">Next: sign the waiver</a>
+    <div class="note" id="done-note">You can't check in until a coach approves you. We'll let you know, or ask at the front desk.</div>
     <button type="button" class="btn secondary" id="btn-more">+ Register a family member</button>
     <a class="link-btn" href="/">Back to the homepage</a>
   </section>
@@ -174,6 +175,9 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
         btn.disabled=false;
         if(r.ok){
           $('done-text').textContent=d.first+' '+d.last+' is registered with phone ending '+d.phone.slice(-4)+'.';
+          var wl=''; try{ if(r.waiver_link){ var u=new URL(r.waiver_link); wl=u.pathname+u.search; } }catch(x){}
+          $('btn-waiver').classList.toggle('hidden',!wl); if(wl) $('btn-waiver').href=wl;
+          $('done-note').textContent=wl?'Before you can check in: sign the waiver (about 2 minutes) and a coach approves you.'+(d.email?' We also emailed you the waiver link.':''):'Your waiver is already on file. You can check in once a coach approves you.';
           $('view-form').classList.add('hidden'); $('view-done').classList.remove('hidden'); window.scrollTo(0,0);
           return;
         }

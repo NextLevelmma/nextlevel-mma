@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Liability Waiver | Next Level MMA</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0F0F0F">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{--bg:#0F0F0F;--surface:#171717;--line:#2A2A2A;--text:#F3F1EC;--muted:#B9B5AC;--dim:#A8A49C;--accent:#FF5A1F;--ink:#0F0F0F;--display:Anton,Impact,"Arial Narrow",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,sans-serif;line-height:1.5;display:flex;flex-direction:column}
+a{color:var(--text)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem 1.25rem;border-bottom:1px solid #262626}
+.logo{display:flex;align-items:center;gap:.625rem;text-decoration:none}
+.logo-mark{width:36px;height:36px;display:flex;align-items:center;justify-content:center;background:var(--accent);color:var(--ink);font-family:var(--display);font-size:1.125rem}
+.logo-word{font-family:var(--display);font-size:1.25rem;letter-spacing:.04em}
+main{flex:1;display:flex;align-items:flex-start;justify-content:center;padding:2rem 1.25rem 3rem}
+.card{width:100%;max-width:640px;display:flex;flex-direction:column;gap:1.125rem}
+.eyebrow{margin:0;font-size:.75rem;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--accent)}
+h1{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(2.5rem,10vw,3.5rem);line-height:.95;text-transform:uppercase}
+h2{margin:.5rem 0 0;font-family:var(--display);font-weight:400;font-size:1.5rem;letter-spacing:.03em;text-transform:uppercase}
+.sub{margin:0;color:var(--muted)}
+.field{display:flex;flex-direction:column;gap:.375rem}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
+@media(max-width:420px){.row2{grid-template-columns:1fr}}
+label{font-size:.875rem;font-weight:600}
+label small{font-weight:400;color:var(--dim)}
+input[type=text],input[type=tel],input[type=email],input[type=date]{background:var(--surface);border:1px solid #3A3835;color:var(--text);padding:.875rem 1rem;font-size:1.0625rem;min-height:52px;font-family:inherit;width:100%;border-radius:0;color-scheme:dark}
+input[readonly]{opacity:.75}
+.sig{font-family:"Brush Script MT","Segoe Script","Snell Roundhand",cursive;font-size:1.75rem!important;letter-spacing:.02em}
+.check{display:flex;align-items:flex-start;gap:.625rem;font-size:.9375rem;color:var(--muted);min-height:44px}
+.check input{width:22px;height:22px;accent-color:var(--accent);margin-top:.15rem;flex:none}
+.btn{text-decoration:none;display:flex;align-items:center;justify-content:center;gap:.625rem;width:100%;min-height:64px;padding:1rem 1.5rem;background:var(--accent);color:var(--ink);border:none;font-family:var(--display);font-size:1.75rem;letter-spacing:.05em;text-transform:uppercase;cursor:pointer}
+.btn.secondary{background:transparent;color:var(--text);border:1.5px solid #4A4743;font-size:1.25rem;min-height:56px}
+.btn:disabled{opacity:.6;cursor:wait}
+.link-btn{background:none;border:none;color:var(--muted);font:inherit;font-size:.9375rem;text-decoration:underline;cursor:pointer;padding:.75rem 0;min-height:44px;align-self:center}
+.doc{background:#F7F5F0;color:#1A1A1A;padding:1.25rem 1.25rem 1.5rem;max-height:460px;overflow:auto;border:1px solid var(--line);font-size:.9375rem;line-height:1.55}
+.doc h3{margin:1rem 0 .25rem;font-size:.9375rem;font-weight:700}
+.doc h3:first-of-type{margin-top:.5rem}
+.doc .title{margin:0;font-weight:700;font-size:1rem;text-transform:uppercase;text-align:center}
+.doc p{margin:0;white-space:pre-line}
+.doc p.final{margin-top:1rem;font-weight:700}
+.box{background:var(--surface);border:1px solid var(--line);padding:1rem;display:flex;flex-direction:column;gap:.875rem}
+.box.minor{border-left:4px solid var(--accent)}
+.done{text-align:center;align-items:center}
+.done-icon{width:96px;height:96px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center}
+.note{background:#1E1A12;border:1px solid #5A4A1E;color:#F4E3B5;padding:.875rem 1rem;font-size:.9375rem}
+.error{background:#2A1410;border:1px solid #7A2E15;color:#FFD2C2;padding:.875rem 1rem;font-size:.9375rem}
+.actions{display:flex;flex-direction:column;gap:.875rem}
+.hidden{display:none!important}
+.hp{position:absolute;left:-9999px}
+footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
+</style>
+</head>
+<body>
+<header>
+  <a href="/" class="logo"><span class="logo-mark" aria-hidden="true">NL</span><span class="logo-word">NEXT LEVEL MMA</span></a>
+</header>
+
+<main>
+  <section class="card" id="view-form">
+    <p class="eyebrow">Before your first class</p>
+    <h1>Liability waiver</h1>
+    <p class="sub" id="w-intro">Read the waiver, fill in the details and sign by typing your name. Anyone under 18 needs a parent or guardian to sign.</p>
+
+    <form id="w-form" novalidate>
+      <div class="actions">
+        <h2>Participant</h2>
+        <p class="sub hidden" id="w-trial-tip" style="font-size:.875rem">Signing for a child? Enter the child's name and date of birth here. A parent or guardian signs below.</p>
+        <div class="row2">
+          <div class="field"><label for="w-first">First name</label><input type="text" id="w-first" autocomplete="given-name" required></div>
+          <div class="field"><label for="w-last">Last name</label><input type="text" id="w-last" autocomplete="family-name" required></div>
+        </div>
+        <p class="sub hidden" id="w-name-lock" style="font-size:.8125rem">Name from your registration. <button type="button" class="link-btn" id="w-name-edit" style="padding:0;min-height:0;font-size:.8125rem">Not right?</button></p>
+        <div class="row2">
+          <div class="field"><label for="w-dob">Date of birth</label><input type="date" id="w-dob" required></div>
+          <div class="field" id="w-dl-wrap"><label for="w-dl">Driver license #</label><input type="text" id="w-dl" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label for="w-phone">Phone</label><input type="tel" id="w-phone" autocomplete="tel" inputmode="tel" placeholder="(555) 555-5555" required></div>
+          <div class="field"><label for="w-email">Email <small>(preferred, for your copy)</small></label><input type="email" id="w-email" autocomplete="email"></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label for="w-emname">Emergency contact name</label><input type="text" id="w-emname" required></div>
+          <div class="field"><label for="w-emphone">Emergency contact phone</label><input type="tel" id="w-emphone" inputmode="tel" placeholder="(555) 555-5555" required></div>
+        </div>
+
+        <div class="box minor hidden" id="w-minor">
+          <strong>Participant is under 18: parent or guardian</strong>
+          <div class="row2">
+            <div class="field"><label for="w-gname">Parent / guardian full name</label><input type="text" id="w-gname" autocomplete="name"></div>
+            <div class="field"><label for="w-gdl">Parent / guardian driver license #</label><input type="text" id="w-gdl" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
+          </div>
+        </div>
+
+        <h2>Waiver</h2>
+        <div class="doc" id="w-doc" tabindex="0" aria-label="Waiver text"><p>Loading the waiver…</p></div>
+
+        <label class="check"><input type="checkbox" id="w-agree"> <span>I have read this waiver and release of liability, I understand its terms, and I agree to it<span id="w-agree-minor" class="hidden"> on behalf of the participant named above</span>.</span></label>
+        <label class="check"><input type="checkbox" id="w-esign"> <span id="w-esign-text">I agree that typing my full name below is my electronic signature and has the same legal effect as a handwritten signature.</span></label>
+        <div class="field">
+          <label for="w-sig" id="w-sig-label">Signature: type your full name</label>
+          <input type="text" id="w-sig" class="sig" autocomplete="off" spellcheck="false" required>
+          <small class="sub" style="font-size:.8125rem">Date: <span id="w-date"></span></small>
+        </div>
+        <p class="hp"><label>Leave empty <input id="w-hp" tabindex="-1" autocomplete="off"></label></p>
+        <div class="error hidden" id="w-err" role="alert"></div>
+        <button type="submit" class="btn" id="w-btn" disabled>Sign waiver</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="card done hidden" id="view-done" role="status" aria-live="polite">
+    <div class="done-icon" aria-hidden="true"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#0F0F0F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></div>
+    <h1>Waiver signed</h1>
+    <p class="sub" id="d-text"></p>
+    <div class="note" id="d-note"></div>
+    <a class="btn" id="d-checkin" href="/checkin">Check in</a>
+    <button type="button" class="btn secondary" id="d-more">+ Sign for another family member</button>
+    <a class="link-btn" href="/">Back to the homepage</a>
+  </section>
+</main>
+
+<footer>Next Level MMA · Your details are only used to run the club.</footer>
+
+<script src="/cms-config.js"></script>
+<script>
+(function(){
+  var API=((window.NLMMA_CMS||{}).checkinUrl||'').trim();
+  if(!/^https:\/\/script\.google\.com\//.test(API)) API='';
+  var $=function(id){return document.getElementById(id)};
+  function digits(p){var d=String(p||'').replace(/\D/g,''); if(d.length===11&&d[0]==='1') d=d.slice(1); return d}
+  function pretty(d){return d.length===10?'('+d.slice(0,3)+') '+d.slice(3,6)+'-'+d.slice(6):d}
+  function nk(s){return String(s||'').trim().toLowerCase().replace(/\s+/g,' ')}
+  function err(msg){var b=$('w-err'); if(!msg){b.classList.add('hidden');return} b.textContent=msg; b.classList.remove('hidden'); b.scrollIntoView({block:'center'})}
+  function post(d){return fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(d)}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()})}
+
+  var now=new Date(), pad=function(n){return (n<10?'0':'')+n};
+  var todayIso=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate());
+  $('w-dob').max=todayIso;
+  $('w-date').textContent=now.toLocaleDateString([], {year:'numeric',month:'long',day:'numeric'});
+
+  // Link params: t=m (member) / t=t (trial), n=participant name, phone, e=email, g=parent/guardian
+  var q=new URLSearchParams(location.search);
+  var kind=q.get('t')==='t'?'trial':'member';
+  if(q.get('n')){ var parts=q.get('n').trim().split(/\s+/); $('w-first').value=parts.shift()||''; $('w-last').value=parts.join(' '); }
+  if(q.get('phone')) $('w-phone').value=pretty(digits(q.get('phone')));
+  if(q.get('e')) $('w-email').value=q.get('e');
+  if(q.get('g')) $('w-gname').value=q.get('g');
+  if(kind==='member'&&q.get('n')){
+    $('w-first').readOnly=true; $('w-last').readOnly=true; $('w-name-lock').classList.remove('hidden');
+  }
+  if(kind==='trial') $('w-trial-tip').classList.remove('hidden');
+  $('w-name-edit').addEventListener('click',function(){ $('w-first').readOnly=false; $('w-last').readOnly=false; $('w-name-lock').classList.add('hidden'); $('w-first').focus(); });
+
+  function age(){
+    var v=$('w-dob').value, m=v.match(/^(\d{4})-(\d{2})-(\d{2})$/); if(!m) return null;
+    var y=+m[1],mo=+m[2],d=+m[3],t=new Date();
+    return t.getFullYear()-y-((t.getMonth()+1<mo||(t.getMonth()+1===mo&&t.getDate()<d))?1:0);
+  }
+  function isMinor(){ var a=age(); return a!==null&&a<18; }
+  function update(){
+    var minor=isMinor();
+    $('w-minor').classList.toggle('hidden',!minor);
+    $('w-dl-wrap').classList.toggle('hidden',minor);
+    $('w-agree-minor').classList.toggle('hidden',!minor);
+    $('w-sig-label').textContent=minor?'Parent / guardian signature: type the parent or guardian’s full name':'Signature: type your full name';
+  }
+  $('w-dob').addEventListener('change',update); $('w-dob').addEventListener('input',update); update();
+  ['w-dl','w-gdl'].forEach(function(i){ $(i).addEventListener('input',function(){ var v=this.value.toUpperCase(); if(v!==this.value) this.value=v; }); });
+
+  // The waiver text comes from the club's system, so what you read is exactly what gets saved and emailed.
+  var VERSION='';
+  function esc(s){var d=document.createElement('div'); d.textContent=s; return d.innerHTML}
+  if(!API){ $('w-doc').innerHTML='<p>The waiver is not connected right now. Please ask a coach for a paper copy.</p>'; }
+  else post({action:'waiver_text'}).then(function(r){
+    if(!r.ok) throw new Error('x');
+    VERSION=r.version;
+    var h='<p class="title">'+esc(r.title)+'</p>';
+    r.sections.forEach(function(s,i){
+      if(s.heading) h+='<h3>'+esc(s.heading)+'</h3>';
+      h+='<p'+(!s.heading&&i===r.sections.length-1?' class="final"':'')+'>'+esc(s.text)+'</p>';
+    });
+    $('w-doc').innerHTML=h;
+    if(r.esign) $('w-esign-text').textContent=r.esign;
+    $('w-btn').disabled=false;
+  }).catch(function(){ $('w-doc').innerHTML='<p>Could not load the waiver. Check your signal and reload the page.</p>'; });
+
+  var ERR={
+    missing_name:'Enter the participant’s first and last name.', bad_phone:'Enter a 10-digit phone number.',
+    bad_email:'That email doesn’t look right. Fix it or leave it empty.', missing_emergency:'Enter an emergency contact name and a 10-digit phone number.',
+    bad_dob:'Enter a valid date of birth.', missing_dl:'Enter your driver license number.',
+    missing_guardian:'Enter the parent or guardian’s full name.', missing_guardian_dl:'Enter the parent or guardian’s driver license number.',
+    signature_mismatch:'The signature must match the signer’s full name exactly.', missing_agree:'Please tick both boxes to agree and sign.',
+    old_version:'The waiver was just updated. Reload the page and sign again.', busy:'Lots of sign-ups right now. Wait a minute and try again.'
+  };
+  $('w-form').addEventListener('submit',function(e){
+    e.preventDefault();
+    var btn=$('w-btn'); if(btn.disabled||$('w-hp').value) return; err();
+    var minor=isMinor();
+    var d={action:'waiver',kind:kind,version:VERSION,first:$('w-first').value.trim(),last:$('w-last').value.trim(),dob:$('w-dob').value,
+           dl:minor?'':$('w-dl').value.trim(),phone:digits($('w-phone').value),email:$('w-email').value.trim(),
+           em_name:$('w-emname').value.trim(),em_phone:digits($('w-emphone').value),
+           g_name:minor?$('w-gname').value.trim():'',g_dl:minor?$('w-gdl').value.trim():'',
+           signature:$('w-sig').value.trim(),agree:$('w-agree').checked,esign:$('w-esign').checked,ua:navigator.userAgent.slice(0,200)};
+    if(!d.first||!d.last) return err(ERR.missing_name);
+    if(age()===null||age()<2||age()>110) return err(ERR.bad_dob);
+    if(!minor&&d.dl.replace(/[^A-Za-z0-9]/g,'').length<4) return err(ERR.missing_dl);
+    if(d.phone.length!==10) return err(ERR.bad_phone);
+    if(d.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) return err(ERR.bad_email);
+    if(!d.em_name||d.em_phone.length!==10) return err(ERR.missing_emergency);
+    if(minor&&!d.g_name) return err(ERR.missing_guardian);
+    if(minor&&d.g_dl.replace(/[^A-Za-z0-9]/g,'').length<4) return err(ERR.missing_guardian_dl);
+    if(!d.agree||!d.esign) return err(ERR.missing_agree);
+    var signer=minor?d.g_name:d.first+' '+d.last;
+    if(nk(d.signature)!==nk(signer)) return err('Type '+(minor?'the parent or guardian’s':'your')+' full name exactly: '+signer);
+    btn.disabled=true;
+    post(d).then(function(r){
+      btn.disabled=false;
+      if(!r.ok) return err(ERR[r.error]||'The waiver did not go through. Try again, or ask a coach.');
+      $('d-text').textContent='Thank you. The waiver for '+r.participant+' is signed'+(r.minor?' by '+d.g_name:'')+'.';
+      $('d-note').textContent=r.emailed?'A signed copy was emailed to '+d.email+'.':'Ask the front desk if you’d like a copy.';
+      $('d-checkin').classList.toggle('hidden',kind!=='member');
+      $('view-form').classList.add('hidden'); $('view-done').classList.remove('hidden'); window.scrollTo(0,0);
+    }).catch(function(){ btn.disabled=false; err('The waiver did not go through. Check your signal and try again.'); });
+  });
+
+  // Same family: keep phone, email, emergency contact and guardian; clear the participant and signature.
+  $('d-more').addEventListener('click',function(){
+    ['w-first','w-last','w-dob','w-dl','w-sig'].forEach(function(i){ $(i).value=''; $(i).readOnly=false; });
+    $('w-agree').checked=false; $('w-esign').checked=false; $('w-name-lock').classList.add('hidden'); update();
+    $('view-done').classList.add('hidden'); $('view-form').classList.remove('hidden'); window.scrollTo(0,0); $('w-first').focus();
+  });
+})();
+</script>
+</body>
+</html>

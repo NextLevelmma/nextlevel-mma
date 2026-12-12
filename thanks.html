@@ -13,13 +13,29 @@ body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:c
 h1{margin:0;font-family:Anton,Impact,sans-serif;font-weight:400;font-size:clamp(2.25rem,6vw,3.25rem);line-height:1;text-transform:uppercase}
 p{margin:0;color:#B9B5AC}
 a{align-self:flex-start;display:inline-flex;align-items:center;min-height:48px;padding:.75rem 1.5rem;background:#FF5A1F;color:#0F0F0F;font-weight:700;text-decoration:none}
+a.ghost{background:transparent;color:#F3F1EC;border:1.5px solid #4A4743}
+.step{border:1px solid #5A4A1E;background:#1E1A12;padding:1rem 1.25rem;display:flex;flex-direction:column;gap:.75rem}
+.step strong{color:#F4E3B5}
+.hidden{display:none!important}
 </style>
 </head>
 <body>
 <div class="box">
   <h1>You're on the list</h1>
   <p>Thanks for reaching out to Next Level MMA. A coach will be in touch soon to book your trial class.</p>
-  <a href="/">Back to the homepage</a>
+  <div class="step hidden" id="wv">
+    <strong>Next step: sign the waiver</strong>
+    <p>Everyone signs a liability waiver before their first class. It takes about 2 minutes. A parent or guardian signs for anyone under 18.</p>
+    <a id="wv-link" href="/waiver?t=t">Sign the waiver &rarr;</a>
+  </div>
+  <a href="/" id="home">Back to the homepage</a>
 </div>
+<script>
+(function(){
+  var w=new URLSearchParams(location.search).get('w')||'';
+  if(/^\/waiver(\?|$)/.test(w)){ document.getElementById('wv-link').href=w; }
+  if(w||location.search.indexOf('w=')>-1){ document.getElementById('wv').classList.remove('hidden'); document.getElementById('home').className='ghost'; }
+})();
+</script>
 </body>
 </html>

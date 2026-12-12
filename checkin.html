@@ -113,6 +113,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     <p class="phone-line" id="pick-phone"></p>
     <div class="pick-list" id="pick-list"></div>
     <div class="note hidden" id="pick-pending"></div>
+    <div class="note hidden" id="pick-waiver"></div>
     <div class="error hidden" id="err-pick" role="alert"></div>
     <button type="button" class="btn" id="btn-pick">Check in</button>
     <a class="btn secondary" id="btn-addfam" href="/register?add=1">+ Register a family member</a>
@@ -125,6 +126,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     <h1 id="st-title"></h1>
     <p class="sub" id="st-text"></p>
     <a class="btn hidden" id="st-register" href="/register">Register now</a>
+    <div class="actions hidden" id="st-waivers"></div>
     <button type="button" class="btn secondary" data-back>Back</button>
   </section>
 
@@ -181,8 +183,17 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
   function onlyDigits(el){ el.addEventListener('input',function(){ var v=el.value.replace(/\D/g,'').slice(0,4); if(v!==el.value) el.value=v; }); }
   ['p-pin','s-pin','s-pin2'].forEach(function(i){onlyDigits($(i))});
 
+  function rel(link){ try{ var u=new URL(link); return u.pathname+u.search; }catch(e){ return '/waiver'; } }
   function status(kind,list){
     var reg=$('st-register'); reg.classList.add('hidden');
+    var wv=$('st-waivers'); wv.innerHTML=''; wv.classList.add('hidden');
+    if(kind==='needs_waiver'){
+      $('st-eyebrow').textContent='Waiver needed';
+      $('st-title').textContent='Sign the waiver';
+      $('st-text').textContent='Before you can check in, sign the liability waiver for '+joinNames((list||[]).map(function(x){return x.display})).replace(/\.$/,'')+'. It takes about 2 minutes. A parent or guardian signs for anyone under 18.';
+      (list||[]).forEach(function(x){ var a=document.createElement('a'); a.className='btn'; a.href=rel(x.link); a.textContent='Sign for '+x.display+' \u2192'; wv.appendChild(a); });
+      wv.classList.remove('hidden'); show('view-status'); return;
+    }
     if(kind==='notfound'){
       $('st-eyebrow').textContent='Not registered';
       $('st-title').textContent='Register first';
@@ -201,7 +212,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
   }
 
   /* ----- pick view ----- */
-  function renderPick(pending){
+  function renderPick(pending,needs){
     var list=$('pick-list'); list.innerHTML='';
     cur.members.forEach(function(m,i){
       var row=document.createElement('div'); row.className='pick'+(m.on?' on':'');
@@ -218,6 +229,12 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     var pd=$('pick-pending');
     if(pending&&pending.length){ pd.textContent=joinNames(pending)+(pending.length>1?' are':' is')+' still waiting for approval.'; pd.classList.remove('hidden'); }
     else pd.classList.add('hidden');
+    var pw=$('pick-waiver'); pw.innerHTML='';
+    if(needs&&needs.length){
+      pw.appendChild(document.createTextNode('Waiver needed before check-in: '));
+      needs.forEach(function(x,i){ var a=document.createElement('a'); a.href=rel(x.link); a.textContent='sign for '+x.display; if(i) pw.appendChild(document.createTextNode(', ')); pw.appendChild(a); });
+      pw.classList.remove('hidden');
+    } else pw.classList.add('hidden');
     $('btn-addfam').href='/register?add=1&phone='+cur.phone;
     err($('err-pick')); updatePickBtn();
   }
@@ -231,9 +248,10 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     if(r.status==='inactive') return status('inactive');
     if(r.needs_pin){ $('setpin-phone').textContent=cur.phone.slice(-4); $('s-pin').value=''; $('s-pin2').value=''; err($('err-setpin')); show('view-setpin'); return; }
     if(r.status==='pending') return status('pending',r.pending);
+    if(r.status==='needs_waiver') return status('needs_waiver',r.needs_waiver);
     if($('p-remember').checked) store(KEY,cur.phone);
     cur.members=r.members.map(function(p){return {key:p.key,display:p.display,cls:p.program||CLASSES[0],on:r.members.length===1}});
-    renderPick(r.pending); show('view-pick');
+    renderPick(r.pending,r.needs_waiver); show('view-pick');
   }
 
   /* ----- phone + PIN ----- */
@@ -275,7 +293,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     api({action:'checkin',rid:rid(),phone:cur.phone,pin:cur.pin,method:'phone+pin',items:sel.map(function(m){return {key:m.key,cls:m.cls}})})
       .then(function(r){
         btn.disabled=false;
-        if(!r.ok){ err($('err-pick'), r.error==='not_approved'?'This member is not approved for check-in yet. Please see a coach.':pinError(r)); return; }
+        if(!r.ok){ err($('err-pick'), r.error==='not_approved'?'This member is not approved for check-in yet. Please see a coach.':r.error==='needs_waiver'?'Please sign the waiver first. Go back and tap the sign link.':pinError(r)); return; }
         success(r.checked);
       }).catch(function(){btn.disabled=false;err($('err-pick'),FAIL)});
   });
