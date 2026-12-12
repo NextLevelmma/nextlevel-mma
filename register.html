@@ -84,7 +84,10 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
         <div class="field"><label for="r-email">Email <small>(preferred, optional)</small></label><input type="email" id="r-email" autocomplete="email"></div>
         <div class="field"><label for="r-program">Program</label><select id="r-program"></select></div>
         <div class="field"><label for="r-parent">Parent / guardian name <small>(kids &amp; teens only)</small></label><input type="text" id="r-parent"></div>
-        <div class="field"><label for="r-emergency">Emergency contact <small>(name and phone)</small></label><input type="text" id="r-emergency" placeholder="Jane Doe (555) 555-5555" required></div>
+        <div class="row2">
+          <div class="field"><label for="r-emname">Emergency contact name</label><input type="text" id="r-emname" autocomplete="off" placeholder="Jane Doe" required></div>
+          <div class="field"><label for="r-emphone">Emergency contact phone</label><input type="tel" id="r-emphone" inputmode="tel" autocomplete="off" placeholder="(555) 555-5555" required></div>
+        </div>
         <div class="row2">
           <div class="field"><label for="r-pin" id="r-pin-label">Create a 4-digit PIN</label><input class="pin" type="password" id="r-pin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" required></div>
           <div class="field" id="r-pin2-wrap"><label for="r-pin2">Type PIN again</label><input class="pin" type="password" id="r-pin2" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" required></div>
@@ -150,7 +153,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
   var ERR={
     bad_phone:'Enter a 10-digit phone number.', bad_pin_format:'The PIN must be exactly 4 digits.',
     missing_name:'Enter first and last name.', bad_email:'That email doesn\u2019t look right. Fix it or leave it empty.',
-    missing_emergency:'Enter an emergency contact.', missing_waiver:'Please tick the agreement box.',
+    missing_emergency:'Enter an emergency contact name and a 10-digit phone number.', missing_waiver:'Please tick the agreement box.',
     family_full:'This phone number already has 10 people. Please see a coach.',
     set_pin_first:'This phone number is already a member. Go to Check in first to create your PIN, then come back to add family members.',
     busy:'Lots of sign-ups right now. Wait a minute and try again.'
@@ -159,11 +162,11 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     e.preventDefault();
     var btn=$('btn-reg'); if(btn.disabled||$('r-hp').value) return; err();
     var d={action:'register',phone:digits($('r-phone').value),pin:$('r-pin').value,first:$('r-first').value.trim(),last:$('r-last').value.trim(),
-           email:$('r-email').value.trim(),program:$('r-program').value,parent:$('r-parent').value.trim(),emergency:$('r-emergency').value.trim(),waiver:$('r-waiver').checked};
+           email:$('r-email').value.trim(),program:$('r-program').value,parent:$('r-parent').value.trim(),em_name:$('r-emname').value.trim(),em_phone:digits($('r-emphone').value),emergency:($('r-emname').value.trim()+', '+$('r-emphone').value.trim()).replace(/^, |, $/,''),waiver:$('r-waiver').checked};
     if(!d.first||!d.last) return err(ERR.missing_name);
     if(d.phone.length!==10) return err(ERR.bad_phone);
     if(d.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) return err(ERR.bad_email);
-    if(!d.emergency) return err(ERR.missing_emergency);
+    if(!d.em_name||d.em_phone.length!==10) return err(ERR.missing_emergency);
     if(!/^\d{4}$/.test(d.pin)) return err(ERR.bad_pin_format);
     if(!adding&&d.pin!==$('r-pin2').value) return err('The two PINs don’t match.');
     if(!d.waiver) return err(ERR.missing_waiver);

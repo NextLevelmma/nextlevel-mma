@@ -153,6 +153,8 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
   if(q.get('phone')) $('w-phone').value=pretty(digits(q.get('phone')));
   if(q.get('e')) $('w-email').value=q.get('e');
   if(q.get('g')) $('w-gname').value=q.get('g');
+  if(q.get('en')) $('w-emname').value=q.get('en');
+  if(q.get('ep')) $('w-emphone').value=pretty(digits(q.get('ep')));
   if(kind==='member'&&q.get('n')){
     $('w-first').readOnly=true; $('w-last').readOnly=true; $('w-name-lock').classList.remove('hidden');
   }

@@ -1,5 +1,5 @@
 /**
- * Next Level MMA — registration, check-in, early check-in, trials, staff dashboard + website editor backend (Google Apps Script)  v14
+ * Next Level MMA — registration, check-in, early check-in, trials, staff dashboard + website editor backend (Google Apps Script)  v15
  * Lives in: NLMMA Members sheet > Extensions > Apps Script > Code.gs   (source of truth: GitHub apps-script/Code.gs)
  * To update: paste this file, Save, then Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy
  *            (keeps the same /exec URL).
@@ -48,6 +48,8 @@
  *   door check-in and early check-in are blocked for anyone without a signed waiver.
  *   A paper waiver counts too: type "Signed (paper) <date>" in that member's waiver cell.
  *   The waiver text lives in WAIVER_SECTIONS below. If you change it, also change WAIVER_VERSION.
+ * v15: emergency contact is two fields (name + phone) on registration, prefilled on the waiver; signing the waiver updates
+ *   the member's emergency contact so both always match.
  * v14: registering the same person again on the same day (repeat tap / retry) shows success instead of "already registered".
  * v13: every signed waiver is also saved as a PDF in a "Waivers" folder next to this spreadsheet in Google Drive,
  *   linked in the Waivers tab (pdf column) and attached to the signed-copy emails. Run setup once (Drive permission).
@@ -131,7 +133,7 @@ function doPost(e) {
 }
 
 function doGet() {
-  return json({ ok: true, service: 'Next Level MMA check-in', version: 14 });
+  return json({ ok: true, service: 'Next Level MMA check-in', version: 15 });
 }
 
 /* ---------- actions ---------- */
@@ -261,6 +263,12 @@ function register(req) {
   var pin = String(req.pin || '');
   var first = clean(req.first, 40), last = clean(req.last, 40);
   var email = clean(req.email, 100), emergency = clean(req.emergency, 100);
+  // v15: emergency contact comes as two fields (same as the waiver). Stored as "Name, (555) 555-5555".
+  if (req.em_name !== undefined || req.em_phone !== undefined) {
+    var emN = clean(req.em_name, 80), emP = normPhone(req.em_phone);
+    if (!emN || emP.length !== 10) return { ok: false, error: 'missing_emergency' };
+    emergency = emN + ', ' + prettyPhone(emP);
+  }
   if (phone.length !== 10) return { ok: false, error: 'bad_phone' };
   if (!/^\d{4}$/.test(pin)) return { ok: false, error: 'bad_pin_format' };
   if (!first || !last) return { ok: false, error: 'missing_name' };
@@ -317,7 +325,8 @@ function register(req) {
     lock.releaseLock();
   }
   notifyAdmin(first + ' ' + last, phone, clean(req.program, 60), clean(req.parent, 60));
-  var m = { phone: phone, first_name: first, last_name: last, email: email, parent_name: clean(req.parent, 60), program: clean(req.program, 60) };
+  var m = { phone: phone, first_name: first, last_name: last, email: email, parent_name: clean(req.parent, 60), program: clean(req.program, 60),
+            emergency_contact: emergency };
   var wl = waiverLinkFor(m, 'm');
   var needWaiver = !/^signed/i.test(String(newRow[COL.waiver - 1]));
   if (needWaiver && email) sendWaiverLink(email, first, wl, true);
@@ -434,7 +443,19 @@ function linkWith(path, pairs) {
 
 /** Personal waiver link for a member row: participant name, phone, email, parent prefilled. */
 function waiverLinkFor(m, t) {
-  return linkWith('/waiver', [['t', t || 'm'], ['n', fullName(m)], ['phone', normPhone(m.phone)], ['e', m.email], ['g', m.parent_name], ['pr', m.program]]);
+  var ec = splitEmergency(m.emergency_contact);
+  return linkWith('/waiver', [['t', t || 'm'], ['n', fullName(m)], ['phone', normPhone(m.phone)], ['e', m.email], ['g', m.parent_name], ['pr', m.program],
+                              ['en', ec.name], ['ep', ec.phone]]);
+}
+
+/** "Jane Doe, (555) 555-5555" (or older free text) -> { name, phone }. */
+function splitEmergency(s) {
+  s = String(s || '').trim();
+  var m = s.match(/(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/);
+  var phone = m ? normPhone(m[0]) : '';
+  var name = (m ? s.replace(m[0], ' ') : s).replace(/[,;:\-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (/^\d*$/.test(name)) name = '';
+  return { name: name, phone: phone.length === 10 ? phone : '' };
 }
 
 function trialWaiverLink(name, email, phone, program) {
@@ -508,7 +529,7 @@ function signWaiver(req) {
       "'" + phone, email, emName, prettyPhone(emPhone), gName, gDl ? "'" + gDl : '', sig, WAIVER_VERSION, clean(req.ua, 200), ''
     ]);
     wrow = sheet(WAIVERS, WAIVER_HEADERS).getLastRow();
-    matched = markWaiverSigned(phone, nameKey(participant), email, 'Signed ' + stamp);
+    matched = markWaiverSigned(phone, nameKey(participant), email, 'Signed ' + stamp, emName + ', ' + prettyPhone(emPhone));
   } finally {
     lock.releaseLock();
   }
@@ -609,12 +630,16 @@ function makeMissingWaiverPdfs() {
 }
 
 /** Mark Members rows (same phone + same name) and Trials rows (same phone or email) as signed. */
-function markWaiverSigned(phone, key, email, value) {
+function markWaiverSigned(phone, key, email, value, emergency) {
   var matched = false;
   var msh = sheet(MEMBERS, MEMBER_HEADERS), mrows = msh.getDataRange().getValues();
   for (var i = 1; i < mrows.length; i++) {
     if (normPhone(mrows[i][0]) === phone && memberKey(mrows[i][1], mrows[i][2]) === key) {
       msh.getRange(i + 1, COL.waiver).setValue(value); matched = true;
+      // The emergency contact on the signed waiver is the one we keep for the member.
+      if (emergency && String(mrows[i][COL.emergency_contact - 1] || '').trim() !== emergency) {
+        msh.getRange(i + 1, COL.emergency_contact).setValue(emergency);
+      }
     }
   }
   var tsh = sheet(TRIALS, TRIAL_HEADERS), trows = tsh.getDataRange().getValues();
