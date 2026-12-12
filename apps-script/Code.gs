@@ -48,6 +48,7 @@
  *   door check-in and early check-in are blocked for anyone without a signed waiver.
  *   A paper waiver counts too: type "Signed (paper) <date>" in that member's waiver cell.
  *   The waiver text lives in WAIVER_SECTIONS below. If you change it, also change WAIVER_VERSION.
+ * v14: registering the same person again on the same day (repeat tap / retry) shows success instead of "already registered".
  * v13: every signed waiver is also saved as a PDF in a "Waivers" folder next to this spreadsheet in Google Drive,
  *   linked in the Waivers tab (pdf column) and attached to the signed-copy emails. Run setup once (Drive permission).
  *
@@ -130,7 +131,7 @@ function doPost(e) {
 }
 
 function doGet() {
-  return json({ ok: true, service: 'Next Level MMA check-in', version: 13 });
+  return json({ ok: true, service: 'Next Level MMA check-in', version: 14 });
 }
 
 /* ---------- actions ---------- */
@@ -287,7 +288,17 @@ function register(req) {
     }
     var key = memberKey(first, last);
     var same = family.filter(function (m) { return memberKey(m.first_name, m.last_name) === key; })[0];
-    if (same) return { ok: false, error: 'already_registered', status: statusOf(same) };
+    if (same) {
+      // Same person, right PIN, still pending and registered today = a repeat tap or a retry after a slow reply.
+      // Show the same success screen instead of an error (nothing new is written, no second admin email).
+      var joined = same.joined instanceof Date ? Utilities.formatDate(same.joined, tz, 'yyyy-MM-dd') : String(same.joined || '');
+      if (statusOf(same) === 'pending' && joined === Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd')) {
+        var signedBefore = /^signed/i.test(String(same.waiver || ''));
+        return { ok: true, status: 'pending', repeat: true, display: display(same),
+                 waiver_signed: signedBefore, waiver_link: signedBefore ? '' : waiverLinkFor(same, 'm') };
+      }
+      return { ok: false, error: 'already_registered', status: statusOf(same) };
+    }
     if (family.length >= MAX_FAMILY) return { ok: false, error: 'family_full' };
 
     var today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
