@@ -1,5 +1,5 @@
 /**
- * Next Level MMA — registration, check-in, early check-in, trials, staff dashboard + website editor backend (Google Apps Script)  v17
+ * Next Level MMA — registration, check-in, early check-in, trials, staff dashboard + website editor backend (Google Apps Script)  v18
  * Lives in: NLMMA Members sheet > Extensions > Apps Script > Code.gs   (source of truth: GitHub apps-script/Code.gs)
  * To update: paste this file, Save, then Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy
  *            (keeps the same /exec URL).
@@ -48,6 +48,8 @@
  *   door check-in and early check-in are blocked for anyone without a signed waiver.
  *   A paper waiver counts too: type "Signed (paper) <date>" in that member's waiver cell.
  *   The waiver text lives in WAIVER_SECTIONS below. If you change it, also change WAIVER_VERSION.
+ * v18: the Waivers tab records whether each signed copy was emailed (emailed column: Sent / No email / Failed + reason),
+ *   and staff can re-send a member's signed waiver (PDF) from /staff → Members → Email copy.
  * v17: door check-in only works while a scheduled class is open: from 30 minutes before it starts until it ends
  *   (Settings checkin_early_minutes; checkin_window = FALSE turns the rule off). Members pick from the classes open now.
  * v16: trial bookings pick a real class (next 14 days from the Schedule tab). Trials tab gets class_date / class columns,
@@ -93,7 +95,8 @@ var DEFAULT_SITE_URL = 'https://nextlevel-mma.com';
 /* ---------- waiver ---------- */
 var WAIVERS = 'Waivers';
 var WAIVER_HEADERS = ['timestamp', 'date', 'type', 'participant', 'date_of_birth', 'minor', 'participant_dl', 'phone', 'email',
-                      'emergency_name', 'emergency_phone', 'guardian_name', 'guardian_dl', 'signature', 'waiver_version', 'device', 'pdf'];
+                      'emergency_name', 'emergency_phone', 'guardian_name', 'guardian_dl', 'signature', 'waiver_version', 'device', 'pdf', 'emailed'];
+var W_PDF = 17, W_EMAILED = 18; // column numbers in the Waivers tab
 var WAIVER_FOLDER_NAME = 'Waivers';
 var WAIVER_VERSION = '2026-12-v1';
 var WAIVER_ORG = 'Next Level MMA and Americans Imams Academy (AIA)';
@@ -142,7 +145,7 @@ function doPost(e) {
 }
 
 function doGet() {
-  return json({ ok: true, service: 'Next Level MMA check-in', version: 17 });
+  return json({ ok: true, service: 'Next Level MMA check-in', version: 18 });
 }
 
 /* ---------- actions ---------- */
@@ -573,7 +576,7 @@ function signWaiver(req) {
 
   var now = new Date(), stamp = Utilities.formatDate(now, tz, 'yyyy-MM-dd h:mm a');
   var kind = req.kind === 'trial' ? 'trial' : 'member';
-  var matched = false, wrow = 0;
+  var matched = false, wrow = 0, pdfErr = '';
   var lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
@@ -600,19 +603,67 @@ function signWaiver(req) {
   try {
     pdf = saveWaiverPdf({ when: now, stamp: stamp, participant: participant, dob: dm[0], minor: minor, dl: dl, phone: phone, email: email,
                           emName: emName, emPhone: emPhone, gName: gName, gDl: gDl, sig: sig, kind: kind });
-    if (pdf && wrow) sheet(WAIVERS, WAIVER_HEADERS).getRange(wrow, WAIVER_HEADERS.length).setValue(pdf.url);
-  } catch (e) {}
+    if (pdf && wrow) sheet(WAIVERS, WAIVER_HEADERS).getRange(wrow, W_PDF).setValue(pdf.url);
+  } catch (e) { pdfErr = String(e && e.message || e); }
   var att = pdf ? [pdf.blob] : [];
   if (pdf) body = 'Signed copy (PDF) attached.\n\n' + body;
-  try {
-    if (email) MailApp.sendEmail({ to: email, subject: 'Your signed waiver: Next Level MMA', body: body, name: 'Next Level MMA', attachments: att });
-  } catch (e) {}
+  // Every send is recorded in the Waivers tab (emailed column), so a missing copy can be traced.
+  var sent = sendSignedCopy(email, body, att);
+  if (wrow) { try { sheet(WAIVERS, WAIVER_HEADERS).getRange(wrow, W_EMAILED).setValue(sent.note + (pdfErr ? ' | PDF failed: ' + pdfErr.substring(0, 120) : '')); } catch (e) {} }
   try {
     var to = PropertiesService.getScriptProperties().getProperty('ADMIN_EMAIL') || Session.getEffectiveUser().getEmail();
-    if (to) MailApp.sendEmail({ to: to, subject: 'Waiver signed: ' + participant + (minor ? ' (minor, signed by ' + gName + ')' : ''),
-                                body: body + (pdf ? '\n\nDrive copy: ' + pdf.url : ''), name: 'Next Level MMA', replyTo: email || undefined, attachments: att });
+    var adminOpts = { to: to, subject: 'Waiver signed: ' + participant + (minor ? ' (minor, signed by ' + gName + ')' : ''),
+                      body: body + (pdf ? '\n\nDrive copy: ' + pdf.url : '') + '\n\nCopy to signer: ' + sent.note, name: 'Next Level MMA', attachments: att };
+    if (email) adminOpts.replyTo = email;
+    if (to) MailApp.sendEmail(adminOpts);
   } catch (e) {}
-  return { ok: true, participant: participant, minor: minor, matched_member: matched, emailed: !!email };
+  return { ok: true, participant: participant, minor: minor, matched_member: matched, emailed: sent.ok, email_error: sent.ok || !email ? '' : sent.note };
+}
+
+/** Send the signed copy; returns { ok, note } with the exact outcome for the emailed column. */
+function sendSignedCopy(email, body, att) {
+  var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
+  if (!email) return { ok: false, note: 'No email on the waiver' };
+  try {
+    MailApp.sendEmail({ to: email, subject: 'Your signed waiver: Next Level MMA', body: body, name: 'Next Level MMA', attachments: att || [] });
+    return { ok: true, note: 'Sent to ' + email + ' ' + Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd h:mm a') };
+  } catch (e) {
+    var q = ''; try { q = ' (emails left today: ' + MailApp.getRemainingDailyQuota() + ')'; } catch (x) {}
+    return { ok: false, note: 'Failed: ' + String(e && e.message || e).substring(0, 160) + q };
+  }
+}
+
+/** Staff "Email copy": re-send a member's latest signed waiver (PDF from Drive, or rebuilt) to their email. */
+function resendWaiver(m) {
+  var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
+  var phone = normPhone(m.phone), key = memberKey(m.first_name, m.last_name);
+  var sh = sheet(WAIVERS, WAIVER_HEADERS), last = sh.getLastRow();
+  if (last < 2) return { ok: false, error: 'no_waiver' };
+  var rows = sh.getRange(2, 1, last - 1, WAIVER_HEADERS.length).getValues();
+  for (var i = rows.length - 1; i >= 0; i--) {
+    var r = rows[i];
+    if (normPhone(r[7]) !== phone || nameKey(r[3]) !== key) continue;
+    var to = String(m.email || '').trim() || String(r[8] || '').trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return { ok: false, error: 'no_email' };
+    var when = r[0] instanceof Date ? r[0] : new Date();
+    var blob = null;
+    var url = String(r[W_PDF - 1] || ''), idm = url.match(/\/d\/([^\/]+)/);
+    try { if (idm) blob = DriveApp.getFileById(idm[1]).getBlob(); } catch (e) {}
+    if (!blob) {
+      try {
+        blob = saveWaiverPdf({ when: when, stamp: Utilities.formatDate(when, tz, 'yyyy-MM-dd h:mm a'), participant: String(r[3]),
+          dob: r[4] instanceof Date ? Utilities.formatDate(r[4], tz, 'yyyy-MM-dd') : String(r[4]), minor: String(r[5]) === 'yes',
+          dl: String(r[6]), phone: phone, email: to, emName: String(r[9]), emPhone: normPhone(r[10]),
+          gName: String(r[11] || ''), gDl: String(r[12] || ''), sig: String(r[13]), kind: String(r[2]) }).blob;
+      } catch (e) {}
+    }
+    var body = 'Hi,\n\nAttached is the signed Next Level MMA liability waiver for ' + String(r[3]) + ', signed on ' +
+               Utilities.formatDate(when, tz, 'yyyy-MM-dd h:mm a') + '.\n\nNext Level MMA';
+    var sent = sendSignedCopy(to, body, blob ? [blob] : []);
+    try { sh.getRange(i + 2, W_EMAILED).setValue(sent.note + ' (resent by staff)'); } catch (e) {}
+    return sent.ok ? { ok: true, to: to } : { ok: false, error: 'send_failed', detail: sent.note };
+  }
+  return { ok: false, error: 'no_waiver' };
 }
 
 /** The "Waivers" folder next to the Members spreadsheet (created once; id remembered). */
@@ -671,13 +722,13 @@ function makeMissingWaiverPdfs() {
   var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
   for (var i = 0; i < rows.length && made < 40; i++) {
     var r = rows[i];
-    if (String(r[WAIVER_HEADERS.length - 1] || '').trim() || !String(r[3] || '').trim()) continue;
+    if (String(r[W_PDF - 1] || '').trim() || !String(r[3] || '').trim()) continue;
     var when = r[0] instanceof Date ? r[0] : new Date();
     var pdf = saveWaiverPdf({ when: when, stamp: Utilities.formatDate(when, tz, 'yyyy-MM-dd h:mm a'), participant: String(r[3]),
       dob: r[4] instanceof Date ? Utilities.formatDate(r[4], tz, 'yyyy-MM-dd') : String(r[4]), minor: String(r[5]) === 'yes',
       dl: String(r[6]), phone: normPhone(r[7]), email: String(r[8] || ''), emName: String(r[9]), emPhone: normPhone(r[10]),
       gName: String(r[11] || ''), gDl: String(r[12] || ''), sig: String(r[13]), kind: String(r[2]) });
-    sh.getRange(i + 2, WAIVER_HEADERS.length).setValue(pdf.url); made++;
+    sh.getRange(i + 2, W_PDF).setValue(pdf.url); made++;
   }
   return made;
 }
@@ -1068,6 +1119,14 @@ function staffAction(req) {
       });
       if (String(t[7] || 'New') === 'New') ish.getRange(irow, 8).setValue('Contacted');
       return { ok: true };
+    }
+    if (op === 'waiver_resend') {
+      var rsh = sheet(MEMBERS, MEMBER_HEADERS), rrow = Number(req.row);
+      if (!(rrow >= 2 && rrow <= rsh.getLastRow())) return { ok: false, error: 'changed' };
+      var rv = rsh.getRange(rrow, 1, 1, MEMBER_HEADERS.length).getValues()[0], ro = {};
+      MEMBER_HEADERS.forEach(function (h, j) { ro[h] = rv[j]; });
+      if (fullName(ro) !== String(req.name || '')) return { ok: false, error: 'changed' };
+      return resendWaiver(ro);
     }
     if (op === 'waiver_email') {
       var isTrial = req.kind === 'trial';

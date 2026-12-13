@@ -293,6 +293,8 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     if(r.error==='bad_pin') return 'Wrong PIN. '+r.left+(r.left===1?' try':' tries')+' left.';
     if(r.error==='changed') return 'That row changed in the Sheet. Refreshing, then try again.';
     if(r.error==='admin_only') return 'Only the admin can do that.';
+    if(r.error==='send_failed') return 'Email could not be sent: '+(r.detail||'unknown error');
+    if(r.error==='no_waiver') return 'No online waiver on file for this person (paper waiver?).';
     if(r.error==='no_email') return 'No email address on file. Use Copy, Text or WhatsApp instead.';
     return 'Could not load. Check your signal and try again.';
   }
@@ -422,7 +424,16 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
   function noWaiver(m){ return m.waiver!=='signed'&&m.status!=='rejected'&&m.active; }
   function waiverCell(signed,note,who,link,name){
     var c=el('td'), box=el('div','wv-cell');
-    if(signed){ var t=el('span','tag wv-ok','Signed \u2713'); if(note) t.title=note; box.appendChild(t); c.appendChild(box); return c; }
+    if(signed){
+      var t=el('span','tag wv-ok','Signed \u2713'); if(note) t.title=note; box.appendChild(t);
+      if(who.kind==='member'){
+        var rs=el('button','mini','Email copy'); rs.type='button';
+        rs.addEventListener('click',function(){ if(!confirm('Email the signed waiver (PDF) for '+name+' to their email on file?')) return;
+          act({op:'waiver_resend',row:who.row,name:who.name},rs,'Signed waiver emailed'); });
+        box.appendChild(rs);
+      }
+      c.appendChild(box); return c;
+    }
     box.appendChild(el('span','tag wv-no','Not signed'));
     var row=el('div','act');
     var em=el('button','mini','Email link'); em.type='button';

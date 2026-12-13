@@ -227,7 +227,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       btn.disabled=false;
       if(!r.ok) return err(ERR[r.error]||'The waiver did not go through. Try again, or ask a coach.');
       $('d-text').textContent='Thank you. The waiver for '+r.participant+' is signed'+(r.minor?' by '+d.g_name:'')+'.';
-      $('d-note').textContent=r.emailed?'A signed copy was emailed to '+d.email+'.':'Ask the front desk if you’d like a copy.';
+      $('d-note').textContent=r.emailed?'A signed copy was emailed to '+d.email+'. Not there in a few minutes? Check your spam or junk folder.':(d.email?'We couldn’t email your copy right now. Ask the front desk and they can resend it.':'Ask the front desk if you’d like a copy.');
       $('d-checkin').classList.toggle('hidden',kind!=='member');
       $('view-form').classList.add('hidden'); $('view-done').classList.remove('hidden'); window.scrollTo(0,0);
     }).catch(function(){ btn.disabled=false; err('The waiver did not go through. Check your signal and try again.'); });
