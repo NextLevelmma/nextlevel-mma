@@ -30,3 +30,7 @@ Members tab, column J `status`: Pending → Approved / Rejected. Forgot PIN: cle
 - The trial form lists the next 14 days of classes from the **Schedule** tab (filtered by program). The choice is saved in Trials → `class_date` / `class`.
 - /staff → Trials has a **Trial class** dropdown (setting one moves New → Contacted) and an **Upcoming class** filter. Today shows **Trials coming today**.
 - Daily 8 AM reminder email to that day's trial people (Settings `trial_reminders`; timer created by `setup`). "Booked" status removed.
+
+## Door check-in window (v17)
+- /checkin works only from `checkin_early_minutes` (default 30) before a scheduled class until it ends (no end time = 2 hours). Outside that: "No class right now" + the next class.
+- Members pick from the classes open now. Settings `checkin_window` = FALSE allows check-in any time.

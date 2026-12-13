@@ -1,5 +1,5 @@
 /**
- * Next Level MMA — registration, check-in, early check-in, trials, staff dashboard + website editor backend (Google Apps Script)  v16
+ * Next Level MMA — registration, check-in, early check-in, trials, staff dashboard + website editor backend (Google Apps Script)  v17
  * Lives in: NLMMA Members sheet > Extensions > Apps Script > Code.gs   (source of truth: GitHub apps-script/Code.gs)
  * To update: paste this file, Save, then Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy
  *            (keeps the same /exec URL).
@@ -48,6 +48,8 @@
  *   door check-in and early check-in are blocked for anyone without a signed waiver.
  *   A paper waiver counts too: type "Signed (paper) <date>" in that member's waiver cell.
  *   The waiver text lives in WAIVER_SECTIONS below. If you change it, also change WAIVER_VERSION.
+ * v17: door check-in only works while a scheduled class is open: from 30 minutes before it starts until it ends
+ *   (Settings checkin_early_minutes; checkin_window = FALSE turns the rule off). Members pick from the classes open now.
  * v16: trial bookings pick a real class (next 14 days from the Schedule tab). Trials tab gets class_date / class columns,
  *   coaches can set or change it in /staff, Today shows "Trials coming today", and (Settings trial_reminders = TRUE)
  *   people get a reminder email at 8 AM on their class day. "Booked" status removed (the class column shows it).
@@ -140,7 +142,7 @@ function doPost(e) {
 }
 
 function doGet() {
-  return json({ ok: true, service: 'Next Level MMA check-in', version: 16 });
+  return json({ ok: true, service: 'Next Level MMA check-in', version: 17 });
 }
 
 /* ---------- actions ---------- */
@@ -178,7 +180,37 @@ function lookup(req) {
   if (!ready.length) return { ok: true, found: true, status: 'needs_waiver', needs_waiver: needs, pending: pending };
   var out = { ok: true, found: true, members: listView(ready), pending: pending, needs_waiver: needs };
   if (req.today) { out.classes = todayClasses(); out.rsvps = rsvpsFor(phone); out.arrived = rsvpsFor(phone, true); }
+  else {
+    // Door check-in: only while a scheduled class is open (30 min before start until it ends).
+    var open = openForCheckin();
+    if (!open.length && checkinWindowOn()) return { ok: true, found: true, status: 'no_class', next: nextClassText(), early: checkinEarlyMinutes() };
+    out.checkin_classes = open.map(function (c) { return { cls: c.cls, start: c.start, end: c.end }; });
+  }
   return out;
+}
+
+/* ---------- door check-in window (v17) ---------- */
+function checkinWindowOn() { return String(settingValue('checkin_window')).trim().toUpperCase() !== 'FALSE'; }
+function checkinEarlyMinutes() { var n = parseInt(settingValue('checkin_early_minutes'), 10); return n >= 0 && n <= 180 ? n : 30; }
+
+/** Today's classes you can check in to right now: from N minutes before start until the class ends (no end time = 2 hours). */
+function openForCheckin() {
+  var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone(), now = new Date();
+  var today = Utilities.formatDate(now, tz, 'yyyy-MM-dd');
+  var nowMin = Number(Utilities.formatDate(now, tz, 'H')) * 60 + Number(Utilities.formatDate(now, tz, 'm'));
+  var early = checkinEarlyMinutes();
+  var list = classesOnDate(today, tz);
+  if (!checkinWindowOn()) return list;
+  return list.filter(function (c) {
+    var endMin = c.endMin > c.startMin ? c.endMin : c.startMin + 120;
+    return nowMin >= c.startMin - early && nowMin <= endMin;
+  });
+}
+
+/** "Mon, Dec 14 · 6:30 PM · MMA" for the next class that hasn't started (or '' if none in 2 weeks). */
+function nextClassText() {
+  var u = upcomingClasses();
+  return u.length ? u[0].label : '';
 }
 
 /** { phone, pin } — first-time PIN for approved members who have none yet (v4 members, or after an admin reset). */
@@ -225,13 +257,24 @@ function checkin(req) {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var tz = ss.getSpreadsheetTimeZone();
     var targets = [], unsigned = [];
+    var openNow = checkinWindowOn() ? openForCheckin() : null;
+    if (openNow && !openNow.length) return { ok: false, error: 'no_class', next: nextClassText() };
+    var openNames = openNow ? openNow.map(function (c) { return c.cls; }) : null;
     (req.items || []).slice(0, MAX_FAMILY).forEach(function (it) {
       var k = String(it && it.key || '');
       var m = family.filter(function (x) {
         return isActive(x) && statusOf(x) === 'approved' && memberKey(x.first_name, x.last_name) === k;
       })[0];
       if (m && !waiverOk(m)) { unsigned.push(display(m)); return; }
-      if (m && !targets.some(function (t) { return t.m === m; })) targets.push({ m: m, cls: clean(it.cls, 60) || 'Unspecified' });
+      if (m && !targets.some(function (t) { return t.m === m; })) {
+        // The class must be one that's open now; otherwise use the open class that fits their program (or the first one).
+        var want = clean(it.cls, 60), cls = !openNames ? (want || 'Unspecified') : openNames.indexOf(want) > -1 ? want : '';
+        if (!cls) {
+          var prog = String(m.program || '').toLowerCase();
+          cls = openNames.filter(function (n) { return prog && (n.toLowerCase().indexOf(prog) > -1 || prog.indexOf(n.toLowerCase()) > -1); })[0] || openNames[0];
+        }
+        targets.push({ m: m, cls: cls });
+      }
     });
     if (!targets.length) return { ok: false, error: unsigned.length ? 'needs_waiver' : 'not_approved', names: unsigned };
 
@@ -1143,7 +1186,8 @@ function classesOnDate(dateStr, tz) {
     if (days.indexOf(dow) < 0 && days.indexOf('dai') < 0 && days.indexOf('eve') < 0) continue;
     var start = timeText(r[1], tz), startMin = toMinutes(start);
     if (startMin < 0) continue;
-    out.push({ cls: cls, start: start, startMin: startMin });
+    var end = timeText(r[2], tz), endMin = toMinutes(end);
+    out.push({ cls: cls, start: start, startMin: startMin, end: endMin >= 0 ? end : '', endMin: endMin });
   }
   out.sort(function (a, b) { return a.startMin - b.startMin; });
   return out;
@@ -1514,6 +1558,8 @@ function setup() {
   var trv = tr.getDataRange().getValues();
   for (var b = 1; b < trv.length; b++) if (String(trv[b][7]) === 'Booked') tr.getRange(b + 1, 8).setValue('Contacted');
   tr.getRange('K:K').setNumberFormat('@');
+  if (!hasSetting('checkin_window')) st.appendRow(['checkin_window', 'TRUE', 'TRUE = door check-in only from checkin_early_minutes before a scheduled class until it ends. FALSE = any time.']);
+  if (!hasSetting('checkin_early_minutes')) st.appendRow(['checkin_early_minutes', '30', 'How many minutes before a class starts members can check in at the door.']);
   if (!hasSetting('trial_reminders')) st.appendRow(['trial_reminders', 'TRUE', 'TRUE = trial people get a reminder email at 8 AM on their class day. FALSE = off.']);
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'sendTrialReminders') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('sendTrialReminders').timeBased().everyDays(1).atHour(8).create();
