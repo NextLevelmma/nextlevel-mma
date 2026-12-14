@@ -400,7 +400,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       tr.appendChild(td(m.name,m.parent?'Parent: '+m.parent:''));
       tr.appendChild(td(m.program||'—'));
       var sc=el('td'); sc.appendChild(el('span','tag '+mState(m),mState(m))); if(m.from_trial) sc.appendChild(el('span','tag trial','from trial')); tr.appendChild(sc);
-      tr.appendChild(waiverCell(m.waiver==='signed',m.waiver_note,{kind:'member',row:m.row,name:m.name},m.waiver_link,m.name));
+      tr.appendChild(waiverCell(m.waiver==='signed',m.waiver_note,{kind:'member',row:m.row,name:m.name,email:admin()?(m.email||''):undefined,phone:admin()?m.phone:''},m.waiver_link,m.name));
       tr.appendChild(td(m.joined));
       if(admin()){ tr.appendChild(td(m.phone,m.email||'')); tr.appendChild(td(m.emergency||'\u2014')); }
       var ac=el('td'), box=el('div','act');
@@ -435,14 +435,23 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       c.appendChild(box); return c;
     }
     box.appendChild(el('span','tag wv-no','Not signed'));
+    box.appendChild(el('span','sub','Send waiver link:'));
     var row=el('div','act');
-    var em=el('button','mini','Email link'); em.type='button';
-    em.addEventListener('click',function(){ if(!confirm('Email the waiver link for '+name+' from admin@nextlevel-mma.com?')) return;
-      act(Object.assign({op:'waiver_email'},who),em,'Waiver link emailed'); });
-    row.appendChild(em);
+    var msg='Hi! Please sign the Next Level MMA waiver for '+name+' before class (about 2 minutes): '+(link||'');
+    // Email: shown when there's an email on file (or when a coach can't see contact details; the server checks).
+    if(who.email===undefined||who.email){
+      var em=el('button','mini','Email'); em.type='button';
+      em.addEventListener('click',function(){ if(!confirm('Email the waiver link for '+name+(who.email?' to '+who.email:'')+' from admin@nextlevel-mma.com?')) return;
+        act({op:'waiver_email',kind:who.kind,row:who.row,name:who.name},em,'Waiver link emailed'); });
+      row.appendChild(em);
+    }
+    var dg=String(who.phone||'').replace(/\D/g,''); if(dg.length===10) dg='1'+dg;
+    if(link&&dg.length>=11){
+      var wa=el('a','mini','WhatsApp'); wa.href='https://wa.me/'+dg+'?text='+encodeURIComponent(msg); wa.target='_blank'; wa.rel='noopener'; row.appendChild(wa);
+      if(IS_MOBILE){ var sm=el('a','mini','Text'); sm.href='sms:+'+dg+'?&body='+encodeURIComponent(msg); row.appendChild(sm); }
+    }
     if(link){
-      var msg='Hi! Please sign the Next Level MMA waiver for '+name+' before class (about 2 minutes): '+link;
-      var cp=el('button','mini','Copy link'); cp.type='button';
+      var cp=el('button','mini','Copy'); cp.type='button';
       cp.addEventListener('click',function(){
         var done=function(){ toast('Waiver message + link copied.'); };
         if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(msg).then(done,function(){ prompt('Copy this message:',msg); });
@@ -470,7 +479,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       if(t.email){ if(t.phone) cc.appendChild(el('br')); var e=el('a','',t.email); e.href='mailto:'+t.email; cc.appendChild(e); }
       tr.appendChild(cc); tr.appendChild(td(t.program));
       tr.appendChild(classCell(t));
-      tr.appendChild(waiverCell(t.waiver==='signed','',{kind:'trial',row:t.row,name:t.name},t.waiver_link,t.name));
+      tr.appendChild(waiverCell(t.waiver==='signed','',{kind:'trial',row:t.row,name:t.name,email:t.email||'',phone:t.phone||''},t.waiver_link,t.name));
       tr.appendChild(inviteCell(t));
       var sc=el('td'), sel=el('select'); sel.setAttribute('aria-label','Status for '+t.name);
       D.trial_statuses.forEach(function(s){ var o=el('option','',s); if(s===t.status) o.selected=true; sel.appendChild(o); });
