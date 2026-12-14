@@ -1,5 +1,5 @@
 /**
- * Next Level MMA — registration, check-in, early check-in, trials, staff dashboard + website editor backend (Google Apps Script)  v18
+ * Next Level MMA — registration, check-in, early check-in, trials, staff dashboard + website editor backend (Google Apps Script)  v19
  * Lives in: NLMMA Members sheet > Extensions > Apps Script > Code.gs   (source of truth: GitHub apps-script/Code.gs)
  * To update: paste this file, Save, then Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy
  *            (keeps the same /exec URL).
@@ -48,6 +48,8 @@
  *   door check-in and early check-in are blocked for anyone without a signed waiver.
  *   A paper waiver counts too: type "Signed (paper) <date>" in that member's waiver cell.
  *   The waiver text lives in WAIVER_SECTIONS below. If you change it, also change WAIVER_VERSION.
+ * v19: after signing, the waiver page offers "Download your signed copy (PDF)"; the signer's email is short with no personal
+ *   details (new-domain Gmail filters), the admin copy keeps everything.
  * v18: the Waivers tab records whether each signed copy was emailed (emailed column: Sent / No email / Failed + reason),
  *   and staff can re-send a member's signed waiver (PDF) from /staff → Members → Email copy.
  * v17: door check-in only works while a scheduled class is open: from 30 minutes before it starts until it ends
@@ -145,7 +147,7 @@ function doPost(e) {
 }
 
 function doGet() {
-  return json({ ok: true, service: 'Next Level MMA check-in', version: 18 });
+  return json({ ok: true, service: 'Next Level MMA check-in', version: 19 });
 }
 
 /* ---------- actions ---------- */
@@ -607,8 +609,11 @@ function signWaiver(req) {
   } catch (e) { pdfErr = String(e && e.message || e); }
   var att = pdf ? [pdf.blob] : [];
   if (pdf) body = 'Signed copy (PDF) attached.\n\n' + body;
-  // Every send is recorded in the Waivers tab (emailed column), so a missing copy can be traced.
-  var sent = sendSignedCopy(email, body, att);
+  // The signer's email is kept short and free of personal details (Gmail filters reject those from new domains);
+  // the full details stay in the admin copy and in the PDF. Every send is recorded in the Waivers tab (emailed column).
+  var signerBody = 'Hi,\n\nThank you for signing the Next Level MMA liability waiver for ' + participant + ' on ' + stamp + '.' +
+                   (pdf ? ' Your signed copy is attached as a PDF.' : '') + '\n\nSee you on the mats,\nNext Level MMA\n' + siteUrl();
+  var sent = sendSignedCopy(email, signerBody, att);
   if (wrow) { try { sheet(WAIVERS, WAIVER_HEADERS).getRange(wrow, W_EMAILED).setValue(sent.note + (pdfErr ? ' | PDF failed: ' + pdfErr.substring(0, 120) : '')); } catch (e) {} }
   try {
     var to = PropertiesService.getScriptProperties().getProperty('ADMIN_EMAIL') || Session.getEffectiveUser().getEmail();
@@ -617,7 +622,11 @@ function signWaiver(req) {
     if (email) adminOpts.replyTo = email;
     if (to) MailApp.sendEmail(adminOpts);
   } catch (e) {}
-  return { ok: true, participant: participant, minor: minor, matched_member: matched, emailed: sent.ok, email_error: sent.ok || !email ? '' : sent.note };
+  // The signed PDF also goes straight back to the page, so the signer can download it even if email is filtered.
+  var pdfB64 = '', pdfName = '';
+  try { if (pdf) { pdfB64 = Utilities.base64Encode(pdf.blob.getBytes()); pdfName = pdf.blob.getName(); } } catch (e) {}
+  return { ok: true, participant: participant, minor: minor, matched_member: matched, emailed: sent.ok, email_error: sent.ok || !email ? '' : sent.note,
+           pdf_b64: pdfB64, pdf_name: pdfName };
 }
 
 /** Send the signed copy; returns { ok, note } with the exact outcome for the emailed column. */

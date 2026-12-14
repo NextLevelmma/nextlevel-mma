@@ -121,6 +121,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     <h1>Waiver signed</h1>
     <p class="sub" id="d-text"></p>
     <div class="note" id="d-note"></div>
+    <a class="btn secondary hidden" id="d-pdf" href="#" download>&#8595; Download your signed copy (PDF)</a>
     <a class="btn" id="d-checkin" href="/checkin">Check in</a>
     <button type="button" class="btn secondary" id="d-more">+ Sign for another family member</button>
     <a class="link-btn" href="/">Back to the homepage</a>
@@ -229,6 +230,18 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       $('d-text').textContent='Thank you. The waiver for '+r.participant+' is signed'+(r.minor?' by '+d.g_name:'')+'.';
       $('d-note').textContent=r.emailed?'A signed copy was emailed to '+d.email+'. Not there in a few minutes? Check your spam or junk folder.':(d.email?'We couldn’t email your copy right now. Ask the front desk and they can resend it.':'Ask the front desk if you’d like a copy.');
       $('d-checkin').classList.toggle('hidden',kind!=='member');
+      var dl=$('d-pdf');
+      if(r.pdf_b64){
+        try{
+          var bin=atob(r.pdf_b64), bytes=new Uint8Array(bin.length);
+          for(var i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
+          if(dl.href&&dl.href.indexOf('blob:')===0) URL.revokeObjectURL(dl.href);
+          dl.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
+          dl.setAttribute('download',r.pdf_name||'Signed waiver.pdf');
+          dl.classList.remove('hidden');
+          $('d-note').textContent=(r.emailed?'We also emailed a copy to '+d.email+' (check spam if you don\u2019t see it). ':'')+'Download your signed copy below and keep it for your records.';
+        }catch(x){ dl.classList.add('hidden'); }
+      } else dl.classList.add('hidden');
       $('view-form').classList.add('hidden'); $('view-done').classList.remove('hidden'); window.scrollTo(0,0);
     }).catch(function(){ btn.disabled=false; err('The waiver did not go through. Check your signal and try again.'); });
   });
