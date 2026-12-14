@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Your signed waiver | Next Level MMA</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0F0F0F">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{--bg:#0F0F0F;--surface:#171717;--line:#2A2A2A;--text:#F3F1EC;--muted:#B9B5AC;--dim:#A8A49C;--accent:#FF5A1F;--ink:#0F0F0F;--display:Anton,Impact,"Arial Narrow",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,sans-serif;line-height:1.5;display:flex;flex-direction:column}
+a{color:var(--text)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{display:flex;align-items:center;gap:1rem;padding:1rem 1.25rem;border-bottom:1px solid #262626}
+.logo{display:flex;align-items:center;gap:.625rem;text-decoration:none}
+.logo-mark{width:36px;height:36px;display:flex;align-items:center;justify-content:center;background:var(--accent);color:var(--ink);font-family:var(--display);font-size:1.125rem}
+.logo-word{font-family:var(--display);font-size:1.25rem;letter-spacing:.04em}
+main{flex:1;display:flex;align-items:flex-start;justify-content:center;padding:2.5rem 1.25rem 3rem}
+.card{width:100%;max-width:480px;display:flex;flex-direction:column;gap:1.125rem}
+.eyebrow{margin:0;font-size:.75rem;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--accent)}
+h1{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(2.5rem,10vw,3.25rem);line-height:.95;text-transform:uppercase}
+.sub{margin:0;color:var(--muted)}
+.box{background:var(--surface);border:1px solid var(--line);padding:1rem 1.125rem;display:flex;flex-direction:column;gap:.25rem}
+.box b{font-size:1.125rem}
+.btn{text-decoration:none;display:flex;align-items:center;justify-content:center;gap:.625rem;width:100%;min-height:64px;padding:1rem 1.5rem;background:var(--accent);color:var(--ink);border:none;font-family:var(--display);font-size:1.5rem;letter-spacing:.05em;text-transform:uppercase;cursor:pointer}
+.btn.secondary{background:transparent;color:var(--text);border:1.5px solid #4A4743;font-size:1.125rem;min-height:52px}
+.error{background:#2A1410;border:1px solid #7A2E15;color:#FFD2C2;padding:.875rem 1rem}
+.hidden{display:none!important}
+footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
+</style>
+</head>
+<body>
+<header><a href="/" class="logo"><span class="logo-mark" aria-hidden="true">NL</span><span class="logo-word">NEXT LEVEL MMA</span></a></header>
+<main>
+  <section class="card" aria-live="polite">
+    <p class="eyebrow">Liability waiver</p>
+    <h1>Your signed copy</h1>
+    <p class="sub" id="m-status">Loading your waiver…</p>
+    <div class="box hidden" id="m-box"><b id="m-name"></b><span class="sub" id="m-when"></span></div>
+    <a class="btn hidden" id="m-dl" href="#" download>&#8595; Download PDF</a>
+    <div class="error hidden" id="m-err" role="alert"></div>
+    <a class="btn secondary" href="/">Back to the homepage</a>
+  </section>
+</main>
+<footer>Next Level MMA · This link is private. Please don't forward it.</footer>
+<script src="/cms-config.js"></script>
+<script>
+(function(){
+  var API=((window.NLMMA_CMS||{}).checkinUrl||'').trim();
+  var $=function(id){return document.getElementById(id)};
+  var token=new URLSearchParams(location.search).get('t')||'';
+  try{ if(token) sessionStorage.setItem('nl_wv_t',token); else token=sessionStorage.getItem('nl_wv_t')||''; }catch(e){}
+  // Keep the private token out of the address bar (and browser history) once read.
+  try{ history.replaceState(null,'',location.pathname); }catch(e){}
+  function fail(msg){ $('m-status').classList.add('hidden'); var e=$('m-err'); e.textContent=msg; e.classList.remove('hidden'); }
+  if(!/^https:\/\/script\.google\.com\//.test(API)) return fail('The waiver system is not connected right now. Please ask the front desk.');
+  if(!/^[a-f0-9]{48,80}$/i.test(token)) return fail('This link is not complete. Ask the front desk to send you a new one.');
+  fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'waiver_pdf',token:token})})
+    .then(function(r){return r.json()}).then(function(r){
+      if(!r.ok) return fail(r.error==='busy'?'Lots of requests right now. Wait a minute and reload.':'This link has expired. Ask the front desk to send you a new one.');
+      var bin=atob(r.pdf_b64), bytes=new Uint8Array(bin.length);
+      for(var i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
+      var dl=$('m-dl'); dl.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'})); dl.setAttribute('download',r.pdf_name||'Signed waiver.pdf');
+      $('m-name').textContent=r.participant; $('m-when').textContent='Signed '+r.signed+' · link valid until '+r.expires;
+      $('m-status').textContent='Tap below to save your signed waiver.';
+      $('m-box').classList.remove('hidden'); dl.classList.remove('hidden');
+    }).catch(function(){ fail('Could not load your waiver. Check your signal and reload the page.'); });
+})();
+</script>
+</body>
+</html>

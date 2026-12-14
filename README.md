@@ -34,3 +34,7 @@ Members tab, column J `status`: Pending → Approved / Rejected. Forgot PIN: cle
 ## Door check-in window (v17)
 - /checkin works only from `checkin_early_minutes` (default 30) before a scheduled class until it ends (no end time = 2 hours). Outside that: "No class right now" + the next class.
 - Members pick from the classes open now. Settings `checkin_window` = FALSE allows check-in any time.
+
+## Signed copy links (v20)
+- /staff → Members/Trials → Signed ✓ → **Share copy link** makes a private link (valid 14 days) and offers WhatsApp / Text / Copy.
+- The person opens nextlevel-mma.com/my-waiver and downloads their signed PDF. A new link replaces the old one.

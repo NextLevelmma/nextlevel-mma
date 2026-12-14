@@ -426,6 +426,31 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     var c=el('td'), box=el('div','wv-cell');
     if(signed){
       var t=el('span','tag wv-ok','Signed \u2713'); if(note) t.title=note; box.appendChild(t);
+      // Private 14-day link so they can download their signed PDF (WhatsApp / Text / Copy).
+      var sh=el('div','act'), gl=el('button','mini','Share copy link'); gl.type='button';
+      gl.addEventListener('click',function(){
+        gl.disabled=true;
+        api({action:'staff_action',pin:pin,op:'waiver_share',kind:who.kind,row:who.row,name:who.name}).then(function(r){
+          gl.disabled=false;
+          if(!r.ok){ toast(why(r)); if(r.error==='changed') load(false); return; }
+          sh.innerHTML='';
+          var msg='Hi! Here is the signed Next Level MMA waiver for '+r.participant+'. Download your copy here (private link, works until '+r.expires+'): '+r.link;
+          var dg=String(who.phone||'').replace(/\D/g,''); if(dg.length===10) dg='1'+dg;
+          if(dg.length>=11){
+            var wa=el('a','mini','WhatsApp'); wa.href='https://wa.me/'+dg+'?text='+encodeURIComponent(msg); wa.target='_blank'; wa.rel='noopener'; sh.appendChild(wa);
+            if(IS_MOBILE){ var sm=el('a','mini','Text'); sm.href='sms:+'+dg+'?&body='+encodeURIComponent(msg); sh.appendChild(sm); }
+          }
+          var cp=el('button','mini','Copy'); cp.type='button';
+          cp.addEventListener('click',function(){
+            var done=function(){ toast('Signed copy link copied.'); };
+            if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(msg).then(done,function(){ prompt('Copy this message:',msg); });
+            else prompt('Copy this message:',msg);
+          });
+          sh.appendChild(cp);
+          toast('Link ready (valid until '+r.expires+')');
+        }).catch(function(){ gl.disabled=false; toast(why({})); });
+      });
+      sh.appendChild(gl); box.appendChild(sh);
       if(who.kind==='member'){
         var rs=el('button','mini','Email copy'); rs.type='button';
         rs.addEventListener('click',function(){ if(!confirm('Email the signed waiver (PDF) for '+name+' to their email on file?')) return;
