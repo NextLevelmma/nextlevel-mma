@@ -73,6 +73,16 @@ input.big{font-size:1.5rem;letter-spacing:.04em;text-align:center;min-height:64p
 .names{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:.25rem}
 .names li{display:flex;justify-content:space-between;border-bottom:1px solid #262626;padding:.375rem 0}
 .names li.ok span:last-child{color:#7BD88F;font-weight:700}
+.board{background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--accent);padding:1rem 1.125rem;display:flex;flex-direction:column;gap:.75rem}
+.board h2{margin:0;font-size:.8125rem;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+.board .row{display:flex;flex-direction:column;gap:.375rem;border-top:1px solid #262626;padding-top:.625rem}
+.board .row:first-of-type{border-top:none;padding-top:0}
+.board .when{display:flex;justify-content:space-between;gap:.75rem;align-items:baseline}
+.board .when b{font-family:var(--display);font-weight:400;font-size:1.375rem;text-transform:uppercase}
+.board .when span{color:var(--dim);font-size:.875rem}
+.people{display:flex;flex-wrap:wrap;gap:.375rem}
+.people span{background:#232323;border:1px solid #3A3835;padding:.2rem .6rem;font-size:.875rem;font-weight:600}
+.people em{color:var(--dim);font-style:normal;font-size:.875rem}
 .hidden{display:none!important}
 .hp{position:absolute;left:-9999px}
 footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
@@ -88,8 +98,9 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
   <!-- A: phone + PIN -->
   <section class="card hidden" id="view-login">
     <p class="eyebrow">Early check-in</p>
-    <h1>Coming today?</h1>
-    <p class="sub">Let the coach know you're coming to a class today. You still check in at the door when you arrive.</p>
+    <h1>Coming tomorrow?</h1>
+    <p class="sub">Check in early the day before class so the coach can plan. You still check in at the door when you arrive.</p>
+    <div class="board hidden" id="board" aria-live="polite"></div>
     <form id="login-form" novalidate>
       <div class="field"><label for="l-phone">Phone number</label>
         <input class="big" type="tel" id="l-phone" autocomplete="tel" inputmode="tel" placeholder="(555) 555-5555" required></div>
@@ -97,15 +108,15 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
         <input class="pin" type="password" id="l-pin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="••••" required></div>
       <label class="check" style="margin-top:.5rem"><input type="checkbox" id="l-remember"> Remember my number on this phone</label>
       <div class="error hidden" id="err-login" role="alert" style="margin-top:1rem"></div>
-      <button type="submit" class="btn" id="btn-login" style="margin-top:1rem">See today's classes</button>
+      <button type="submit" class="btn" id="btn-login" style="margin-top:1rem">See tomorrow's classes</button>
     </form>
     <a class="link-btn" href="/register">Not a member yet? Register</a>
   </section>
 
   <!-- B: today's classes -->
   <section class="card hidden" id="view-classes">
-    <p class="eyebrow" id="c-date">Today</p>
-    <h1>Today's classes</h1>
+    <p class="eyebrow" id="c-date">Tomorrow</p>
+    <h1>Tomorrow's classes</h1>
     <div id="c-who-wrap" class="hidden">
       <p class="sub" style="margin-bottom:.5rem">Who's coming?</p>
       <div class="who-row" id="c-who"></div>
@@ -114,8 +125,8 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     <div class="note hidden" id="c-ok" role="status" aria-live="polite"></div>
     <div class="error hidden" id="err-classes" role="alert"></div>
     <div class="actions" id="c-list"></div>
-    <p class="sub hidden" id="c-none">No classes on the schedule today.</p>
-    <p class="sub" style="font-size:.875rem">You can check in early until the class starts. Plans changed? Tap <b>Cancel</b> so the coach has the right count.</p>
+    <p class="sub hidden" id="c-none">No classes on the schedule tomorrow.</p>
+    <p class="sub" style="font-size:.875rem">Early check-in is open the day before each class, until midnight. Plans changed? Tap <b>Cancel</b> before then so the coach has the right count.</p>
     <button type="button" class="link-btn" id="btn-out">Done · Use a different number</button>
   </section>
 
@@ -130,7 +141,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
   </section>
 </main>
 
-<footer>Next Level MMA · Early check-in tells the coach who's coming.</footer>
+<footer>Next Level MMA · Early check-in tells the coach who's coming tomorrow.</footer>
 
 <script src="/cms-config.js"></script>
 <script>
@@ -160,8 +171,8 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     if(r.error==='locked') return 'Too many wrong PINs. This number is locked for '+(r.minutes||15)+' minutes.';
     if(r.error==='bad_pin') return 'Wrong PIN. '+r.left+(r.left===1?' try':' tries')+' left.';
     if(r.error==='busy') return 'Busy right now. Wait a moment and try again.';
-    if(r.error==='class_started') return 'That class has already started. Just check in at the door.';
-    if(r.error==='no_class') return 'That class is no longer on today’s schedule. Refresh and try again.';
+    if(r.error==='same_day'||r.error==='class_started') return 'Early check-in closes the day before class. For today, just check in at the door.';
+    if(r.error==='no_class') return 'That class is no longer on tomorrow’s schedule. Refresh and try again.';
     if(r.error==='not_approved') return 'Only approved members can check in early. Please see a coach.';
     if(r.error==='already_arrived') return 'Already checked in at the door, so this can\u2019t be cancelled.';
     return FAIL;
@@ -184,7 +195,8 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     if(kind==='notfound'){
       $('st-eyebrow').textContent='Not registered'; $('st-title').textContent='Register first';
       $('st-text').textContent='We don’t have phone '+pretty(cur.phone)+' yet. Register once, a coach approves you, then you can check in.';
-      a.href='/register?phone='+cur.phone; a.textContent='Register now'; a.classList.remove('hidden');
+      a.href='/register'; a.textContent='Register now'; a.classList.remove('hidden');
+      a.onclick=function(){ try{ sessionStorage.setItem('nl_reg_phone',cur.phone); }catch(x){} };
     } else if(kind==='pending'){
       $('st-eyebrow').textContent='Waiting for approval'; $('st-title').textContent='Almost there';
       $('st-text').textContent=(list&&list.length?joinNames(list)+(list.length>1?' are':' is')+' registered':'Your registration is in')+' and waiting for a coach to approve it.';
@@ -215,6 +227,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     $('c-none').classList.toggle('hidden',cur.classes.length>0);
     var keys=selectedKeys();
     cur.classes.forEach(function(c){
+      c.open=true;
       var going=cur.rsvps[c.id]||[], here=cur.arrived[c.id]||[];
       var mine=cur.members.filter(function(m){return going.indexOf(m.key)>-1&&here.indexOf(m.key)<0}).map(function(m){return m.display});
       var arrivedNames=cur.members.filter(function(m){return here.indexOf(m.key)>-1}).map(function(m){return m.display});
@@ -228,6 +241,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       var n=document.createElement('div'); n.className='cls-name'; n.textContent=c.cls;
       card.appendChild(top); card.appendChild(n);
       if(mine.length){ var b=document.createElement('div'); b.innerHTML='<span class="badge">Coming</span> '; b.appendChild(document.createTextNode(joinNames(mine))); card.appendChild(b); }
+      card.appendChild(peopleRow(c));
       if(arrivedNames.length){ var h=document.createElement('div'); h.innerHTML='<span class="badge" style="background:#7BD88F">Checked in \u2713</span> '; h.appendChild(document.createTextNode(joinNames(arrivedNames))); card.appendChild(h); }
       var btn=document.createElement('button'); btn.type='button';
       if(!c.open){ btn.className='btn secondary'; btn.disabled=true; btn.textContent='Started'; }
@@ -237,6 +251,35 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       card.appendChild(btn); list.appendChild(card);
     });
   }
+  /* Who's coming: everyone's first name + last initial, so members see the class filling up. */
+  function peopleRow(c){
+    var box=document.createElement('div'); box.className='people';
+    var names=c.names||[];
+    if(!names.length){ var e=document.createElement('em'); e.textContent='Nobody yet. Be the first!'; box.appendChild(e); return box; }
+    names.slice(0,24).forEach(function(n){ var s=document.createElement('span'); s.textContent=n; box.appendChild(s); });
+    if(c.count>names.length||names.length>24){ var m=document.createElement('em'); m.textContent='+ '+(Math.max(c.count,names.length)-Math.min(names.length,24))+' more'; box.appendChild(m); }
+    return box;
+  }
+  function board(){
+    if(!API) return;
+    api({action:'early_board'}).then(function(r){
+      var b=$('board'); if(!r||!r.ok){ b.classList.add('hidden'); return; } b.innerHTML='';
+      var h=document.createElement('h2'); h.textContent='Who\u2019s coming tomorrow \u00b7 '+(r.day||''); b.appendChild(h);
+      if(!r.classes.length){
+        var p=document.createElement('p'); p.className='sub';
+        p.textContent='No classes tomorrow.'+(r.next?' Next class: '+r.next+'. Early check-in for it opens '+r.opens+'.':'');
+        b.appendChild(p);
+      }
+      r.classes.forEach(function(c){
+        var row=document.createElement('div'); row.className='row';
+        var w=document.createElement('div'); w.className='when';
+        var t=document.createElement('b'); t.textContent=c.start+' \u00b7 '+c.cls; w.appendChild(t);
+        var n=document.createElement('span'); n.textContent=c.count+(c.count===1?' coming':' coming'); w.appendChild(n);
+        row.appendChild(w); row.appendChild(peopleRow(c)); b.appendChild(row);
+      });
+      b.classList.remove('hidden');
+    }).catch(function(){});
+  }
   function send(c,cancel,btn){
     var keys=selectedKeys(); if(!keys.length) return;
     if(cancel){ var going=cur.rsvps[c.id]||[], here=cur.arrived[c.id]||[]; keys=keys.filter(function(k){return going.indexOf(k)>-1&&here.indexOf(k)<0}); if(!keys.length) return; }
@@ -245,8 +288,8 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       if(r.rsvps){ cur.classes=r.classes||cur.classes; cur.rsvps=r.rsvps; cur.arrived=r.arrived||{}; }
       if(!r.ok){ render(); err($('err-classes'),pinError(r)); return; }
       var names=joinNames(keys.map(nameOf));
-      $('c-ok').textContent=cancel?names+' cancelled for '+c.cls+' at '+c.start+'.':
-        'See you at '+c.start+'! '+names+(keys.length>1?' are':' is')+' on the list for '+c.cls+'. Remember to check in at the door.';
+      $('c-ok').textContent=cancel?names+' cancelled for '+c.cls+' at '+c.start+' tomorrow.':
+        'See you tomorrow at '+c.start+'! '+names+(keys.length>1?' are':' is')+' on the list for '+c.cls+'. Remember to check in at the door.';
       if(cancel&&r.locked&&r.locked.length) $('c-ok').textContent+=' '+joinNames(r.locked)+(r.locked.length>1?' are':' is')+' already checked in, so that stays.';
       $('c-ok').classList.remove('hidden');
       render();
@@ -261,7 +304,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     if(!/^\d{4}$/.test(pin)){err($('err-login'),'Enter your 4-digit PIN.');return}
     if(!API){err($('err-login'),'Early check-in is not connected right now. Please tell a coach.');return}
     cur.phone=d; cur.pin=pin; btn.disabled=true;
-    api({action:'lookup',phone:d,pin:pin,today:true}).then(function(r){
+    api({action:'lookup',phone:d,pin:pin,early:true}).then(function(r){
       btn.disabled=false;
       if(!r.ok){ err($('err-login'),pinError(r)); if(r.error==='bad_pin'){$('l-pin').value='';$('l-pin').focus();} return; }
       if(!r.found) return status('notfound');
@@ -278,7 +321,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       if($('l-remember').checked) store(KEY,d);
       cur.members=r.members; cur.classes=r.classes||[]; cur.rsvps=r.rsvps||{}; cur.arrived=r.arrived||{}; cur.sel={};
       if(cur.members.length===1) cur.sel[cur.members[0].key]=true;
-      $('c-date').textContent='Today · '+new Date().toLocaleDateString([], {weekday:'long',month:'short',day:'numeric'});
+      $('c-date').textContent='Tomorrow · '+(r.early_day||'');
       err($('err-classes')); $('c-ok').classList.add('hidden');
       render(); show('view-classes');
     }).catch(function(){btn.disabled=false;err($('err-login'),FAIL)});
@@ -288,7 +331,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     cur={phone:'',pin:'',members:[],classes:[],rsvps:{},arrived:{},sel:{}};
     var saved=load(KEY);
     $('l-phone').value=saved?pretty(saved):''; $('l-pin').value=''; $('l-remember').checked=!!saved;
-    err($('err-login')); show('view-login');
+    err($('err-login')); show('view-login'); board();
   }
   $('btn-out').addEventListener('click',restart);
   $('st-back').addEventListener('click',restart);

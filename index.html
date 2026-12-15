@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Next Level MMA | Martial Arts Community Club</title>
-<meta name="description" content="Next Level MMA is a new martial arts community club in Texas. MMA, Brazilian Jiu-Jitsu, Muay Thai, Wrestling and Kids & Teens classes for all levels. Book a trial class.">
+<meta name="description" content="Next Level MMA is a new martial arts community club in Texas. MMA classes for all levels, beginners welcome. Book a free trial class.">
 <link rel="canonical" href="https://nextlevel-mma.com/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://nextlevel-mma.com/">
@@ -87,6 +87,12 @@ nav{flex-wrap:nowrap}
 .sec-head > div{display:flex;flex-direction:column;gap:.75rem}
 .sec-head .lead{max-width:26rem;font-size:1rem}
 .programs{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.mma-card{min-height:0}
+.mma-card h3{font-size:clamp(2rem,5vw,3rem)}
+.mma-parts{list-style:none;margin:.5rem 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:.75rem}
+.mma-parts li{border-top:3px solid var(--accent);background:rgba(255,255,255,.03);padding:.75rem .875rem;display:flex;flex-direction:column;gap:.25rem}
+.mma-parts b{text-transform:uppercase;letter-spacing:.06em;font-size:.9375rem}
+.mma-parts span{color:var(--muted);font-size:.9375rem}
 .card{background:var(--surface);border:1px solid var(--line);padding:2rem;display:flex;flex-direction:column;gap:1rem;min-height:15rem}
 .card-top{display:flex;justify-content:space-between;align-items:baseline}
 .num{font-family:var(--display);font-size:2.5rem;line-height:1;color:var(--accent)}
@@ -189,7 +195,7 @@ footer .brand span,footer small{font-size:.875rem;color:var(--dim)}
   <nav class="wrap" aria-label="Main">
     <a href="#top" class="logo"><span class="logo-mark" aria-hidden="true">NL</span><span class="logo-word">NEXT LEVEL MMA</span></a>
     <div class="nav-links">
-      <a href="#programs">Programs</a>
+      <a href="#programs">Program</a>
       <a href="#club">The Club</a>
       <a href="#founding">Founding Members</a>
       <a href="#faq">FAQ</a>
@@ -201,7 +207,7 @@ footer .brand span,footer small{font-size:.875rem;color:var(--dim)}
     </div>
   </nav>
   <div class="mobile-menu" id="mobile-menu">
-    <a href="#programs">Programs</a>
+    <a href="#programs">Program</a>
     <a href="#club">The Club</a>
     <a href="#founding">Founding Members</a>
     <a href="#faq">FAQ</a>
@@ -239,7 +245,7 @@ footer .brand span,footer small{font-size:.875rem;color:var(--dim)}
     <div class="wrap">
       <span class="label">Members</span>
       <div class="links">
-        <a href="/early" class="primary"><b>Check in early →</b><span>Coming today? Tell the coach from home.</span></a>
+        <a href="/early" class="primary"><b>Check in early →</b><span>Coming tomorrow? Tell the coach the day before.</span></a>
         <a href="/checkin"><b>Attendance - Check in →</b><span>Phone number + PIN when you arrive.</span></a>
         <a href="/register"><b>Register →</b><span>New member? Sign up once.</span></a>
         <a href="/staff"><b>Staff →</b><span>Coaches &amp; admin dashboard (PIN).</span></a>
@@ -248,22 +254,25 @@ footer .brand span,footer small{font-size:.875rem;color:var(--dim)}
   </section>
 
   <div class="tape" aria-hidden="true">
-    <div class="wrap"><span>MMA</span><span>/</span><span>Brazilian Jiu-Jitsu</span><span>/</span><span>Muay Thai</span><span>/</span><span>Wrestling</span><span>/</span><span>Kids &amp; Teens</span></div>
+    <div class="wrap"><span>MMA</span><span>/</span><span>Striking</span><span>/</span><span>Wrestling</span><span>/</span><span>Grappling</span><span>/</span><span>All levels</span></div>
   </div>
 
   <section id="programs" class="wrap section">
     <div class="sec-head">
-      <div><p class="eyebrow">01 — Programs</p><h2 class="h2">Pick your path</h2></div>
-      <p class="lead">Every program starts with fundamentals. Train one discipline or put them together the way MMA does.</p>
+      <div><p class="eyebrow">01 — The program</p><h2 class="h2">One program. The whole game.</h2></div>
+      <p class="lead">Every class starts with fundamentals and builds to the full picture: stand-up, takedowns and the ground.</p>
     </div>
-    <div class="grid-auto programs">
-      <article class="card"><div class="card-top"><span class="num">01</span><span class="tag" data-cms="program1_tag">All levels</span></div><h3 data-cms="program1_name">MMA</h3><p data-cms="program1_text">Striking, wrestling and grappling put together. Learn how the pieces connect, from stand-up to the ground.</p><a href="#join" class="card-cta" data-program="MMA">Book a trial <span aria-hidden="true">→</span></a></article>
-      <article class="card"><div class="card-top"><span class="num">02</span><span class="tag" data-cms="program2_tag">Gi &amp; No-Gi</span></div><h3 data-cms="program2_name">Brazilian Jiu-Jitsu</h3><p data-cms="program2_text">The art of control. Positions, escapes and submissions that let a smaller person handle a bigger one.</p><a href="#join" class="card-cta" data-program="Brazilian Jiu-Jitsu">Book a trial <span aria-hidden="true">→</span></a></article>
-      <article class="card"><div class="card-top"><span class="num">03</span><span class="tag" data-cms="program3_tag">Striking</span></div><h3 data-cms="program3_name">Muay Thai</h3><p data-cms="program3_text">The art of eight limbs. Punches, kicks, knees and elbows, built on pad work and real technique.</p><a href="#join" class="card-cta" data-program="Muay Thai">Book a trial <span aria-hidden="true">→</span></a></article>
-      <article class="card"><div class="card-top"><span class="num">04</span><span class="tag" data-cms="program4_tag">Grappling</span></div><h3 data-cms="program4_name">Wrestling</h3><p data-cms="program4_text">Takedowns, defense and top control. The base every fighter needs, and a serious workout.</p><a href="#join" class="card-cta" data-program="Wrestling">Book a trial <span aria-hidden="true">→</span></a></article>
-      <article class="card"><div class="card-top"><span class="num">05</span><span class="tag" data-cms="program5_tag">Ages [X–Y]</span></div><h3 data-cms="program5_name">Kids &amp; Teens</h3><p data-cms="program5_text">Confidence, focus and respect on the mats. A safe, structured class with anti-bullying skills.</p><a href="#join" class="card-cta" data-program="Kids &amp; Teens">Book a trial <span aria-hidden="true">→</span></a></article>
-      <article class="card"><div class="card-top"><span class="num">06</span><span class="tag" data-cms="program6_tag">Members</span></div><h3 data-cms="program6_name">Open Mat</h3><p data-cms="program6_text">Free training time to drill, roll and work on what you learned with your teammates.</p><a href="#join" class="card-cta" data-program="Not sure yet">Book a trial <span aria-hidden="true">→</span></a></article>
-    </div>
+    <article class="card mma-card">
+      <div class="card-top"><span class="tag" data-cms="program1_tag">All levels</span></div>
+      <h3 data-cms="program1_name">MMA</h3>
+      <p data-cms="program1_text">Striking, wrestling and grappling put together. Learn how the pieces connect, from stand-up to the ground.</p>
+      <ul class="mma-parts">
+        <li><b>Striking</b><span>Punches, kicks, knees and elbows on the pads.</span></li>
+        <li><b>Wrestling</b><span>Takedowns, defense and top control.</span></li>
+        <li><b>Grappling</b><span>Positions, escapes and submissions on the ground.</span></li>
+      </ul>
+      <a href="#join" class="card-cta">Book a free trial <span aria-hidden="true">→</span></a>
+    </article>
   </section>
 
   <section id="club" class="club">
@@ -276,7 +285,7 @@ footer .brand span,footer small{font-size:.875rem;color:var(--dim)}
       <div>
         <div class="pillar"><span class="n">01</span><div><h3>Beginners welcome</h3><p>No experience, no ego. Every class is built so a first-timer and a competitor both get better.</p></div></div>
         <div class="pillar"><span class="n">02</span><div><h3>Real coaching</h3><p>Led by <span data-cms="head_coach">[HEAD COACH NAME]</span>, <span data-cms="coach_credentials">[CREDENTIALS]</span>. Small classes so you actually get corrected.</p></div></div>
-        <div class="pillar"><span class="n">03</span><div><h3>Community first</h3><p>Open mats, team events and a group chat. The people you train with become your crew.</p></div></div>
+        <div class="pillar"><span class="n">03</span><div><h3>Community first</h3><p>Team training, events and a group chat. The people you train with become your crew.</p></div></div>
         <div class="pillar"><span class="n">04</span><div><h3>Safe by design</h3><p>Clean mats, controlled sparring and a clear code of conduct. You train hard and you go home healthy.</p></div></div>
       </div>
       <div class="mv" id="mission">
@@ -298,7 +307,7 @@ footer .brand span,footer small{font-size:.875rem;color:var(--dim)}
     <p class="eyebrow">03 — Getting started</p>
     <h2 class="h2" style="margin-top:.75rem">Three steps to the mat</h2>
     <div class="grid-auto steps">
-      <div class="step"><span class="k">Step 1</span><h3>Book a trial</h3><p>Fill out the form below and pick the program you are curious about.</p></div>
+      <div class="step"><span class="k">Step 1</span><h3>Book a trial</h3><p>Fill out the form below and pick a class that works for you.</p></div>
       <div class="step"><span class="k">Step 2</span><h3>Meet your coach</h3><p>Come in, get a tour, and take a class at your own pace. No pressure.</p></div>
       <div class="step"><span class="k">Step 3</span><h3>Join the club</h3><p>Pick a membership, lock in founding pricing, and start training.</p></div>
     </div>
@@ -315,7 +324,7 @@ footer .brand span,footer small{font-size:.875rem;color:var(--dim)}
         <div class="price"><strong data-cms="founding_price">[PRICE]</strong><span>/ month</span></div>
         <ul class="perks">
           <li><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FF5A1F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg><span>Founding rate locked for life of membership</span></li>
-          <li><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FF5A1F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg><span>Unlimited classes across all adult programs</span></li>
+          <li><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FF5A1F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg><span>Unlimited MMA classes</span></li>
           <li><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FF5A1F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg><span>Founding member shirt</span></li>
           <li><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FF5A1F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg><span>Input on schedule and club events</span></li>
         </ul>
@@ -329,9 +338,8 @@ footer .brand span,footer small{font-size:.875rem;color:var(--dim)}
       <div class="intro"><p class="eyebrow">05 — FAQ</p><h2 class="h2">Questions before your first class</h2></div>
       <div>
         <details open><summary>Do I need any experience?</summary><p>No. Most of our founding members are starting from zero. Every class opens with fundamentals, and coaches pair you with partners at your level.</p></details>
-        <details><summary>What should I bring to my trial class?</summary><p>Comfortable athletic clothes, water, and flip-flops or slides for off the mats. We can point you to the right gloves, rash guard or gi once you decide what to train.</p></details>
+        <details><summary>What should I bring to my trial class?</summary><p>Comfortable athletic clothes, water, and flip-flops or slides for off the mats. We can point you to the right gloves and rash guard once you decide to join.</p></details>
         <details><summary>Do I have to spar?</summary><p>Never. Sparring and live rolling are optional and only happen when you and your coach agree you are ready.</p></details>
-        <details><summary>What ages are the kids &amp; teens classes for?</summary><p>Kids &amp; Teens classes are for ages <span data-cms="kids_ages">[AGE RANGE]</span>. They focus on confidence, discipline and fitness, with anti-bullying skills built in.</p></details>
         <details><summary>How does founding membership work?</summary><p>The first <span data-cms="founding_spots">[NUMBER]</span> members to join lock in the founding rate of <span data-cms="founding_price">[PRICE]</span>/month for as long as their membership stays active.</p></details>
       </div>
     </div>
@@ -359,11 +367,7 @@ footer .brand span,footer small{font-size:.875rem;color:var(--dim)}
           <div class="field"><label for="nl-email">Email <small style="font-weight:400;opacity:.7">(preferred)</small></label><input id="nl-email" name="email" type="email" autocomplete="email"></div>
           <div class="field"><label for="nl-phone">Phone</label><input id="nl-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel"></div>
         </div>
-        <div class="field"><label for="nl-program">I'm interested in</label>
-          <select id="nl-program" name="program">
-            <option>MMA</option><option>Brazilian Jiu-Jitsu</option><option>Muay Thai</option><option>Wrestling</option><option>Kids &amp; Teens</option><option>Not sure yet</option>
-          </select>
-        </div>
+        <input type="hidden" id="nl-program" name="program" value="MMA">
         <div class="field" id="nl-class-wrap" style="display:none"><label for="nl-class">Pick your trial class</label>
           <select id="nl-class" name="class_id"><option value="">Not sure yet</option></select>
         </div>
@@ -411,12 +415,10 @@ footer .brand span,footer small{font-size:.875rem;color:var(--dim)}
 <script src="/cms-config.js"></script>
 <script src="/cms.js"></script>
 <script>
-/* "Book a trial" on a program card: jump to the form with that program picked. */
+/* "Book a trial" on the program card: jump to the form. */
 (function(){
   Array.prototype.forEach.call(document.querySelectorAll('.card-cta'),function(a){
     a.addEventListener('click',function(){
-      var sel=document.getElementById('nl-program'), want=a.getAttribute('data-program');
-      if(sel) for(var i=0;i<sel.options.length;i++) if(sel.options[i].text===want){ sel.selectedIndex=i; break; }
       setTimeout(function(){ var n=document.getElementById('nl-name'); if(n) n.focus({preventScroll:true}); },400);
     });
   });
@@ -454,17 +456,14 @@ footer .brand span,footer small{font-size:.875rem;color:var(--dim)}
       .catch(function(){ busy=false; btn.disabled=false; btn.textContent=label; fail.style.display='block'; });
   });
 })();
-// Trial class picker: real upcoming classes from the club schedule, filtered by the chosen program.
+// Trial class picker: real upcoming classes from the club schedule.
 (function(){
   var api=((window.NLMMA_CMS||{}).checkinUrl||'').trim();
-  var wrap=document.getElementById('nl-class-wrap'), sel=document.getElementById('nl-class'), prog=document.getElementById('nl-program');
+  var wrap=document.getElementById('nl-class-wrap'), sel=document.getElementById('nl-class');
   if(!wrap||!/^https:\/\/script\.google\.com\//.test(api)) return;
   var ALL=[];
-  var ALIAS={'brazilian jiu-jitsu':['bjj','jiu','jitsu'],'kids & teens':['kid','teen','youth','junior'],'muay thai':['muay','thai','kickbox'],'wrestling':['wrestl'],'mma':['mma','mixed']};
-  function fits(c,p){ var n=c.cls.toLowerCase(), keys=ALIAS[p.toLowerCase()]; if(!keys) return true; return keys.some(function(k){return n.indexOf(k)>-1}); }
   function fill(){
-    var keep=sel.value, p=prog.value, list=ALL.filter(function(c){return fits(c,p)});
-    if(!list.length) list=ALL;
+    var keep=sel.value, list=ALL;
     while(sel.options.length>1) sel.remove(1);
     list.forEach(function(c){
       var o=document.createElement('option'); o.value=c.id; o.textContent=c.label; sel.appendChild(o);
@@ -476,7 +475,6 @@ footer .brand span,footer small{font-size:.875rem;color:var(--dim)}
       if(!r||!r.ok||!r.classes||!r.classes.length) return;
       ALL=r.classes; fill(); wrap.style.display='';
     }).catch(function(){});
-  prog.addEventListener('change',fill);
 })();
 </script>
 </body>

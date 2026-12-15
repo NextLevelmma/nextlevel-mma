@@ -134,6 +134,20 @@ td input[type=text]{width:100%;min-width:160px}
 .howto{margin-top:1rem;background:var(--surface);border:1px solid var(--line);padding:1rem 1.25rem}
 .howto h3{margin:0 0 .5rem;font-size:.8125rem;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
 .howto ul{margin:0;padding-left:1.1rem;display:flex;flex-direction:column;gap:.375rem;color:var(--muted)}
+.addatt{background:var(--surface);border:1px solid var(--line);border-top:3px solid var(--accent);padding:1rem 1.125rem;display:flex;flex-direction:column;gap:.75rem;margin-bottom:1rem}
+.addatt h3{margin:0;font-size:.8125rem;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+.addatt select,.addatt input[type=search]{background:#101010;border:1px solid #3A3835;color:var(--text);font:inherit;padding:.6rem .75rem;min-height:44px;width:100%}
+.mlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:.375rem;max-height:320px;overflow:auto;border:1px solid #262626;padding:.5rem}
+.mlist label{display:flex;align-items:center;gap:.5rem;padding:.4rem .5rem;background:#141414;border:1px solid #262626;cursor:pointer;font-weight:600;font-size:.9375rem;min-height:40px}
+.mlist label.on{border-color:var(--accent)}
+.mlist label.done{opacity:.55;cursor:default}
+.mlist input{width:20px;height:20px;accent-color:var(--accent);flex:none}
+.mlist small{font-weight:400;color:var(--dim);margin-left:auto}
+#s-body input[type=time],#s-body input[type=text],#s-body select,#s-add input,#s-add select{background:var(--surface);border:1px solid #3A3835;color:var(--text);font:inherit;font-size:.875rem;padding:.35rem .5rem;min-height:36px}
+#s-body input[type=text]{min-width:0;width:9rem}
+#s-body tr.dirty td{background:#1E1A12}
+.sadd{display:flex;flex-wrap:wrap;gap:.5rem;align-items:flex-end;background:var(--surface);border:1px solid var(--line);padding:.75rem;margin-top:.75rem}
+.sadd label{display:flex;flex-direction:column;gap:.25rem;font-size:.75rem;color:var(--dim);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
 .hidden{display:none!important}
 .hp{position:absolute;left:-9999px}
 footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
@@ -152,8 +166,9 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     <h1>Staff dashboard</h1>
     <p class="sub">Coaches and admin: enter your PIN.</p>
     <form id="pin-form" novalidate>
+      <input type="text" name="username" value="staff" autocomplete="username" class="hp" tabindex="-1" aria-hidden="true">
       <div class="field"><label for="k-pin">PIN</label>
-        <input class="pin" type="password" id="k-pin" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="off" required></div>
+        <input class="pin" type="password" id="k-pin" name="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="current-password" required></div>
       <div class="error hidden" id="err-pin" role="alert" style="margin-top:1rem"></div>
       <button type="submit" class="btn" id="btn-pin" style="margin-top:1rem">Open</button>
     </form>
@@ -208,6 +223,18 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
 
     <!-- Attendance -->
     <div class="pane hidden" id="p-attendance">
+      <button type="button" class="btn secondary" id="aa-open" style="min-height:48px;font-size:1.1rem;margin-bottom:1rem">+ Add attendance</button>
+      <div class="addatt hidden" id="aa-box">
+        <h3>Add attendance</h3>
+        <p class="sub" style="font-size:.875rem">Mark members as attended for a class (today or up to <span id="aa-days">14</span> days back). Use it when someone forgot to check in at the door.</p>
+        <label class="field"><span style="font-weight:700;font-size:.875rem">Class</span><select id="aa-class"></select></label>
+        <input type="search" id="aa-q" placeholder="Search members">
+        <div class="mlist" id="aa-list"></div>
+        <div class="bar">
+          <button type="button" class="btn" id="aa-save" style="flex:1;min-height:52px;font-size:1.25rem" disabled>Mark attended</button>
+          <button type="button" class="btn secondary" id="aa-close" style="flex:0 0 auto;padding:0 1.25rem;min-height:52px;font-size:1.1rem">Close</button>
+        </div>
+      </div>
       <div class="bar">
         <input type="search" id="a-q" placeholder="Search member or class">
         <span id="a-filters"></span>
@@ -219,11 +246,20 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
 
     <!-- Schedule (admin) -->
     <div class="pane hidden" id="p-schedule">
-      <p class="sub">Switch classes on or off. Times and new classes are edited in the Schedule tab of the Members sheet.</p>
+      <p class="sub">Change days and times, switch classes on or off, add or delete classes. Changes apply right away (check-in, early check-in, trial booking).</p>
       <div class="bar"><span id="s-filters"></span></div>
       <div class="tbl-wrap" style="margin-top:.75rem"><table>
-        <thead><tr><th>On</th><th>Class</th><th>Day</th><th>Time</th><th>Coach</th></tr></thead>
+        <thead><tr><th>On</th><th>Day</th><th>Start</th><th>End</th><th>Class</th><th>Coach</th><th></th></tr></thead>
         <tbody id="s-body"></tbody></table></div>
+      <div class="sadd" id="s-add">
+        <b style="width:100%;font-size:.8125rem;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)">Add a class</b>
+        <label>Day<select id="sa-day"></select></label>
+        <label>Start<input type="time" id="sa-start" value="18:30"></label>
+        <label>End<input type="time" id="sa-end" value="20:30"></label>
+        <label>Class<input type="text" id="sa-cls" value="MMA" style="width:8rem"></label>
+        <label>Coach<input type="text" id="sa-coach" style="width:9rem"></label>
+        <button type="button" class="mini go" id="sa-btn" style="min-height:36px">Add class</button>
+      </div>
     </div>
 
     <!-- Website (admin) -->
@@ -242,7 +278,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     <!-- Tools (admin) -->
     <div class="pane hidden" id="p-tools">
       <div class="tools">
-        <a class="tool" id="tl-members" target="_blank" rel="noopener"><b>Members Google Sheet ↗</b><span>Add classes or change times (Schedule tab), set coach / admin PINs (Settings tab), fix raw data.</span></a>
+        <a class="tool" id="tl-members" target="_blank" rel="noopener"><b>Members Google Sheet ↗</b><span>Set coach / admin PINs (Settings tab), fix raw data, full history.</span></a>
         <a class="tool hidden" id="tl-waivers" target="_blank" rel="noopener"><b>Signed waivers (Drive) ↗</b><span>A PDF of every signed waiver, named by date and participant.</span></a>
         <a class="tool" id="tl-content" target="_blank" rel="noopener"><b>Content Google Sheet ↗</b><span>Same text as the Website tab, for bulk edits. Add new rows only with the developer.</span></a>
         <a class="tool" href="https://github.com/NextLevelmma/nextlevel-mma" target="_blank" rel="noopener"><b>Website code (GitHub) ↗</b><span>Every change to the site, with history. The site updates a minute after each change.</span></a>
@@ -255,7 +291,9 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
           <li><b>Trial classes:</b> people pick a real class when they book (next 14 days of your Schedule tab). Set or change it in Trials → Trial class. Today shows who's coming for a trial. They get a reminder email at 8 AM on their class day (turn off: Settings <code>trial_reminders</code> = FALSE).</li>
           <li><b>Waiver:</b> new members and trial bookings get the waiver link right away (on screen + email). Signed waivers are saved in the <b>Waivers</b> tab, as a PDF in the Drive <b>Waivers</b> folder, and emailed to you. Members can't check in until it's signed. <b>Not signed</b>? Use Email link or Copy link in Members/Trials. Paper waiver? Type <code>Signed (paper) 2026-12-12</code> in that member's waiver column. To turn the rule off, set <code>waiver_required</code> to FALSE in Settings.</li>
           <li><b>Trials</b> come from the homepage. Invite them to register from the Trials tab; when they sign up, the trial turns <b>Joined</b> by itself.</li>
-          <li><b>Classes</b> turn on/off in the Schedule tab here. To add a class or change times, use the Schedule tab of the Members sheet.</li>
+          <li><b>Classes:</b> change days / times, switch on or off, add or delete in the Schedule tab here.</li>
+          <li><b>Early check-in</b> (nextlevel-mma.com/early) is for <b>tomorrow's</b> classes only (the day before, until midnight), so you know who's coming. Members see who else is coming (first name + last initial).</li>
+          <li><b>Forgot to check in?</b> Attendance → <b>Add attendance</b>: pick the class and tick the members (coaches can too, up to 14 days back). Hand-added rows can be removed with ✕.</li>
           <li><b>Website text</b> changes in the Website tab and shows on the site within about 5 minutes.</li>
           <li><b>Forgot PIN</b> (member): Members → Reset PIN. Staff PINs are in the Settings tab of the Members sheet.</li>
         </ul>
@@ -372,10 +410,10 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       top.appendChild(el('span','cls-meta',[c.end?'until '+c.end:'',c.coach,c.open?'':'started'].filter(Boolean).join(' · ')));
       card.appendChild(top); card.appendChild(el('div','cls-name',c.cls));
       var cnt=el('div'); cnt.appendChild(el('span','count',String(c.count))); cnt.appendChild(document.createTextNode(' '));
-      cnt.appendChild(el('span','cls-meta',(c.count===1?'coming':'coming')+' · '+c.arrived+' arrived')); card.appendChild(cnt);
+      cnt.appendChild(el('span','cls-meta','early check-in · '+c.arrived+' arrived')); card.appendChild(cnt);
       var tc=TT.filter(function(x){ return x.cls===c.start+' \u00b7 '+c.cls; });
       if(tc.length){ var tl=el('ul','names'); tc.forEach(function(x){ var li=el('li'); var nm=el('span','',x.name); nm.appendChild(el('span','tag trial','trial')); li.appendChild(nm); li.appendChild(el('span','',x.waiver==='signed'?'waiver \u2713':'no waiver')); tl.appendChild(li); }); card.appendChild(tl); }
-      if(c.going.length){ var ul=el('ul','names'); c.going.forEach(function(g){ var li=el('li',g.arrived?'ok':''); li.appendChild(el('span','',g.name)); li.appendChild(el('span','',g.arrived?'✓ here':'coming')); ul.appendChild(li); }); card.appendChild(ul); }
+      if(c.going.length){ var ul=el('ul','names'); c.going.forEach(function(g){ var li=el('li',g.arrived?'ok':''); li.appendChild(el('span','',g.name)); li.appendChild(el('span','',g.arrived?(g.rsvp?'✓ here':'✓ here (walk-in)'):'coming')); ul.appendChild(li); }); card.appendChild(ul); }
       list.appendChild(card);
     });
   }
@@ -546,11 +584,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
   }
 
   /* ----- invite a trial to register (free: your own phone / WhatsApp / Google email / copy) ----- */
-  function regLink(t){
-    var q=[['n',t.name],['e',t.email],['phone',(t.phone||'').replace(/\D/g,'').replace(/^1(?=\d{10}$)/,'')],['pr',t.program]]
-      .filter(function(x){return String(x[1]||'').trim()}).map(function(x){return x[0]+'='+encodeURIComponent(String(x[1]).trim())});
-    return (D.site_url||location.origin)+'/register'+(q.length?'?'+q.join('&'):'');
-  }
+  function regLink(t){ return t.register_link||((D.site_url||location.origin)+'/register'); }
   function inviteText(t){
     return 'Hi '+t.name.trim().split(/\s+/)[0]+', thanks for trying Next Level MMA! To become a member, finish your sign-up here (about 1 minute): '+regLink(t);
   }
@@ -590,7 +624,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
   function renderAttendance(){
     filters('a-filters','a',[['0','Today'],['7','7 days'],['30','30 days'],['all','All']],renderAttendance);
     var head=$('a-head'); head.innerHTML=''; var hr=el('tr');
-    ['Date','Time','Member','Class'].concat(admin()?['Phone']:[]).forEach(function(h){hr.appendChild(el('th','',h))}); head.appendChild(hr);
+    ['Date','Time','Member','Class'].concat(admin()?['Phone']:[]).concat(['']).forEach(function(h){hr.appendChild(el('th','',h))}); head.appendChild(hr);
     var from=F.a==='all'?'':daysAgo(Number(F.a)), q=$('a-q').value.trim().toLowerCase();
     var rows=D.attendance.filter(function(a){ return (!from||a.date>=from)&&(!q||(a.name+' '+a.cls).toLowerCase().indexOf(q)>-1); });
     var people={}, byCls={}; rows.forEach(function(a){ people[a.name.toLowerCase()]=1; byCls[a.cls]=(byCls[a.cls]||0)+1; });
@@ -600,26 +634,102 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     Object.keys(byCls).sort(function(a,b){return byCls[b]-byCls[a]}).slice(0,4).forEach(function(c){ var s=el('div','stat'); s.appendChild(el('b','',String(byCls[c]))); s.appendChild(el('span','',c)); st.appendChild(s); });
     var body=$('a-body'); body.innerHTML='';
     if(!rows.length){ var tr=el('tr'), c=el('td','', 'No check-ins in this period.'); c.colSpan=5; tr.appendChild(c); body.appendChild(tr); return; }
-    rows.slice(0,300).forEach(function(a){ var tr=el('tr'); tr.appendChild(td(a.date)); tr.appendChild(td(a.time)); tr.appendChild(td(a.name)); tr.appendChild(td(a.cls)); if(admin()) tr.appendChild(td(a.phone)); body.appendChild(tr); });
+    rows.slice(0,300).forEach(function(a){ var tr=el('tr'); tr.appendChild(td(a.date)); tr.appendChild(td(a.time)); tr.appendChild(td(a.name,a.added?'added by hand':'')); tr.appendChild(td(a.cls+(a.start?' · '+a.start:''))); if(admin()) tr.appendChild(td(a.phone));
+      var xc=el('td');
+      if(a.row&&(a.added||admin())){ var x=el('button','mini','\u2715'); x.type='button'; x.title='Remove this check-in'; x.setAttribute('aria-label','Remove '+a.name+' '+a.date);
+        x.addEventListener('click',function(){ if(!confirm('Remove '+a.name+' from '+a.cls+' on '+a.date+'?')) return;
+          act({op:'attendance_remove',row:a.row,name:a.name,date:a.date},x,'Removed').then(function(ok){ if(ok) load(false); }); });
+        xc.appendChild(x); }
+      tr.appendChild(xc); body.appendChild(tr); });
     if(rows.length>300){ var tr2=el('tr'), c2=el('td','', 'Showing 300 of '+rows.length+'. Search or narrow the dates to see others.'); c2.colSpan=5; tr2.appendChild(c2); body.appendChild(tr2); }
   }
   $('a-q').addEventListener('input',renderAttendance);
 
-  /* ----- schedule (admin) ----- */
+  /* ----- add attendance (coach + admin) ----- */
+  var AA={pick:{}};
+  function aaClass(){ return (D.attendance_classes||[]).filter(function(c){return c.id===$('aa-class').value})[0]; }
+  function aaRender(){
+    var c=aaClass(), q=$('aa-q').value.trim().toLowerCase(), box=$('aa-list'); box.innerHTML='';
+    var have={}; if(c) D.attendance.forEach(function(a){ if(a.date===c.date&&a.cls.toLowerCase()===c.cls.toLowerCase()&&(!a.start||a.start===c.start)) have[a.name.toLowerCase()]=1; });
+    var list=D.members.filter(function(m){ return m.status==='approved'&&m.active&&(!q||m.name.toLowerCase().indexOf(q)>-1); }).sort(function(a,b){return a.name.localeCompare(b.name)});
+    if(!list.length){ box.appendChild(el('small','','No approved members match.')); }
+    list.forEach(function(m){
+      var done=!!have[m.name.toLowerCase()], lab=el('label',done?'done':(AA.pick[m.row]?'on':'')), cb=el('input'); cb.type='checkbox';
+      cb.checked=done||!!AA.pick[m.row]; cb.disabled=done;
+      cb.addEventListener('change',function(){ if(cb.checked) AA.pick[m.row]=m.name; else delete AA.pick[m.row]; lab.classList.toggle('on',cb.checked); aaCount(); });
+      lab.appendChild(cb); lab.appendChild(document.createTextNode(m.name));
+      if(done) lab.appendChild(el('small','','\u2713 attended')); else if(m.waiver!=='signed') lab.appendChild(el('small','','no waiver'));
+      box.appendChild(lab);
+    });
+    aaCount();
+  }
+  function aaCount(){ var n=Object.keys(AA.pick).length; $('aa-save').disabled=!n||!aaClass(); $('aa-save').textContent=n?'Mark '+n+' attended':'Mark attended'; }
+  function aaOpen(){
+    var sel=$('aa-class'); sel.innerHTML=''; $('aa-days').textContent=D.att_add_days||14;
+    var cl=D.attendance_classes||[];
+    if(!cl.length){ var o=el('option','','No recent classes on the schedule'); o.value=''; sel.appendChild(o); }
+    cl.forEach(function(c){ var o=el('option','',c.label); o.value=c.id; sel.appendChild(o); });
+    AA.pick={}; $('aa-q').value=''; aaRender();
+    $('aa-box').classList.remove('hidden'); $('aa-open').classList.add('hidden');
+  }
+  $('aa-open').addEventListener('click',aaOpen);
+  $('aa-close').addEventListener('click',function(){ $('aa-box').classList.add('hidden'); $('aa-open').classList.remove('hidden'); });
+  $('aa-class').addEventListener('change',function(){ AA.pick={}; aaRender(); });
+  $('aa-q').addEventListener('input',aaRender);
+  $('aa-save').addEventListener('click',function(){
+    var c=aaClass(), rows=Object.keys(AA.pick); if(!c||!rows.length) return;
+    var btn=$('aa-save'); btn.disabled=true; btn.textContent='Saving\u2026';
+    api({action:'staff_action',pin:pin,op:'attendance_add',class_id:c.id,members:rows.map(function(r){return {row:Number(r),name:AA.pick[r]}})}).then(function(r){
+      if(!r.ok){ toast(r.error==='bad_class'?'That class is no longer on the schedule. Pick another.':why(r)); aaCount(); if(r.error==='changed') load(false); return; }
+      var msg=(r.added.length?r.added.length+' marked attended for '+c.label+'.':'Nobody new to add.')+(r.already.length?' Already there: '+r.already.join(', ')+'.':'')+(r.refused.length?' Skipped (not approved / changed): '+r.refused.join(', ')+'.':'')+(r.no_waiver.length?' No waiver yet: '+r.no_waiver.join(', ')+'.':'');
+      toast(msg); AA.pick={}; load(false).then(function(){ if(D) aaRender(); });
+    }).catch(function(){ aaCount(); toast(why({})); });
+  });
+
+  /* ----- schedule (admin): edit day / times / class / coach, on-off, add, delete ----- */
+  var DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  function to24(t){ var m=String(t||'').trim().match(/^(\d{1,2})(?::(\d{2}))?\s*([ap])?/i); if(!m) return ''; var h=+m[1], mi=+(m[2]||0); if(m[3]){ if(h===12) h=0; if(/p/i.test(m[3])) h+=12; } return ('0'+h).slice(-2)+':'+('0'+mi).slice(-2); }
+  function daySel(v){ var s=el('select'); var opts=DAYS.slice(); if(v&&opts.indexOf(v)<0) opts.unshift(v); opts.forEach(function(d){ var o=el('option','',d); o.value=d; if(d===v) o.selected=true; s.appendChild(o); }); return s; }
+  function why2(r){ return r.error==='bad_day'?'Pick a day.':r.error==='bad_time'?'Enter a start time.':r.error==='bad_end'?'The end time must be after the start.':why(r); }
   function renderSchedule(){
     var classes=[]; D.schedule.forEach(function(s){ if(classes.indexOf(s.cls)<0) classes.push(s.cls); });
-    filters('s-filters','s',[['all','All']].concat(classes.map(function(c){return [c,c]})).concat([['on','Only on']]),renderSchedule);
+    filters('s-filters','s',[['all','All']].concat(classes.length>1?classes.map(function(c){return [c,c]}):[]).concat([['on','Only on']]),renderSchedule);
     var body=$('s-body'); body.innerHTML='';
-    D.schedule.filter(function(s){ return F.s==='all'||(F.s==='on'?s.active:s.cls===F.s); }).forEach(function(s){
+    var order=function(s){ var i=DAYS.indexOf(String(s.day).slice(0,3)); return (i<0?9:i)*2000+(to24(s.start)?Number(to24(s.start).replace(':','')):0); };
+    D.schedule.filter(function(s){ return F.s==='all'||(F.s==='on'?s.active:s.cls===F.s); }).sort(function(a,b){return order(a)-order(b)}).forEach(function(s){
       var tr=el('tr',s.active?'':'dim');
-      var c=el('td'), cb=el('input'); cb.type='checkbox'; cb.checked=s.active; cb.setAttribute('aria-label',s.cls+' '+s.day+' '+s.start);
+      var c=el('td'), cb=el('input'); cb.type='checkbox'; cb.checked=s.active; cb.setAttribute('aria-label',s.cls+' '+s.day+' '+s.start+' on');
       cb.style.cssText='width:22px;height:22px;accent-color:#FF5A1F';
       cb.addEventListener('change',function(){ var v=cb.checked; act({op:'schedule_active',row:s.row,cls:s.cls,active:v},cb,s.cls+' '+s.day+' '+s.start+(v?' on':' off')).then(function(ok){ if(ok){ s.active=v; renderSchedule(); } else cb.checked=s.active; }); });
       c.appendChild(cb); tr.appendChild(c);
-      tr.appendChild(td(s.cls)); tr.appendChild(td(s.day)); tr.appendChild(td(s.start+(s.end?' – '+s.end:''))); tr.appendChild(td(s.coach||'—'));
+      var dsel=daySel(s.day), st=el('input'), en=el('input'), cl=el('input'), co=el('input');
+      st.type='time'; st.value=to24(s.start); en.type='time'; en.value=to24(s.end); cl.type='text'; cl.value=s.cls; co.type='text'; co.value=s.coach||''; co.placeholder='Coach';
+      [[dsel,'Day'],[st,'Start'],[en,'End'],[cl,'Class'],[co,'Coach']].forEach(function(x){ x[0].setAttribute('aria-label',x[1]+' for '+s.cls+' '+s.day+' '+s.start); var t=el('td'); t.appendChild(x[0]); tr.appendChild(t); });
+      var ac=el('td'), box=el('div','act'), save=el('button','mini go','Save'), del=el('button','mini','Delete'); save.type='button'; del.type='button'; save.disabled=true;
+      var dirty=function(){ var d=dsel.value!==s.day||st.value!==to24(s.start)||en.value!==to24(s.end)||cl.value.trim()!==s.cls||co.value.trim()!==(s.coach||''); save.disabled=!d; tr.classList.toggle('dirty',d); };
+      [dsel,st,en,cl,co].forEach(function(x){ x.addEventListener('input',dirty); x.addEventListener('change',dirty); });
+      save.addEventListener('click',function(){
+        save.disabled=true;
+        api({action:'staff_action',pin:pin,op:'schedule_save',row:s.row,cls:s.cls,day:dsel.value,start:st.value,end:en.value,cls_new:cl.value.trim(),coach:co.value.trim()}).then(function(r){
+          if(!r.ok){ toast(why2(r)); dirty(); if(r.error==='changed') load(false); return; }
+          s.day=r.day; s.start=r.start; s.end=r.end; s.cls=r.cls; s.coach=r.coach; toast('Saved: '+r.cls+' '+r.day+' '+r.start+(r.end?'–'+r.end:'')); renderSchedule();
+        }).catch(function(){ dirty(); toast(why({})); });
+      });
+      del.addEventListener('click',function(){ if(!confirm('Delete '+s.cls+' '+s.day+' '+s.start+'? Use the checkbox instead if it\u2019s just a break.')) return;
+        act({op:'schedule_delete',row:s.row,cls:s.cls,start:s.start},del,'Class deleted').then(function(ok){ if(ok) load(false); }); });
+      box.appendChild(save); box.appendChild(del); ac.appendChild(box); tr.appendChild(ac);
       body.appendChild(tr);
     });
+    var sd=$('sa-day'); if(!sd.options.length) DAYS.forEach(function(d){ var o=el('option','',d); o.value=d; sd.appendChild(o); });
   }
+  $('sa-btn').addEventListener('click',function(){
+    var b=this; b.disabled=true;
+    api({action:'staff_action',pin:pin,op:'schedule_add',day:$('sa-day').value,start:$('sa-start').value,end:$('sa-end').value,cls_new:$('sa-cls').value.trim()||'MMA',coach:$('sa-coach').value.trim()}).then(function(r){
+      b.disabled=false;
+      if(!r.ok){ toast(why2(r)); return; }
+      toast('Added: '+r.cls+' '+r.day+' '+r.start); load(false);
+    }).catch(function(){ b.disabled=false; toast(why({})); });
+  });
 
   /* ----- website content (admin) ----- */
   var W={};

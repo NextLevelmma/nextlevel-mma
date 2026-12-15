@@ -85,7 +85,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       <div class="error hidden" id="err-phone" role="alert" style="margin-top:1rem"></div>
       <button type="submit" class="btn" id="btn-find" style="margin-top:1rem">Continue</button>
     </form>
-    <a class="btn secondary" href="/early">Coming later today? Check in early</a>
+    <a class="btn secondary" href="/early">Coming tomorrow? Check in early</a>
     <a class="link-btn" href="/register">New here? Register</a>
     <p class="sub" style="font-size:.875rem;text-align:center">Forgot your PIN? Ask a coach to reset it.</p>
   </section>
@@ -149,7 +149,8 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
   var API=((window.NLMMA_CMS||{}).checkinUrl||'').trim();
   if(!/^https:\/\/script\.google\.com\//.test(API)) API='';
   var KEY='nlmma_phone';
-  var CLASSES=['MMA','Brazilian Jiu-Jitsu','Muay Thai','Wrestling','Kids & Teens','Open Mat'], CLASS_TIMES={};
+  // Class choices: "start|class" so two classes with the same name (e.g. 5:15 PM MMA and 6:30 PM MMA) stay apart.
+  var OPTS=[{v:'|MMA',cls:'MMA',start:'',label:'MMA'}];
   var $=function(id){return document.getElementById(id)};
   var VIEWS=['view-phone','view-setpin','view-pick','view-status','view-done'];
   var cur={phone:'',pin:'',members:[]};
@@ -165,11 +166,15 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
   function tick(){$('clock').textContent=fmt(new Date())}
   tick(); setInterval(tick,30000);
   function joinNames(a){return a.length<2?(a[0]||''):a.slice(0,-1).join(', ')+' and '+a[a.length-1]}
-  function fillClasses(s){ CLASSES.forEach(function(c){var o=document.createElement('option');o.value=c;o.textContent=CLASS_TIMES[c]?CLASS_TIMES[c]+' \u00b7 '+c:c;s.appendChild(o)}); }
+  function fillClasses(s){ OPTS.forEach(function(c){var o=document.createElement('option');o.value=c.v;o.textContent=c.label;s.appendChild(o)}); }
   function bestClass(program){
     var p=String(program||'').toLowerCase();
-    return CLASSES.filter(function(c){ var n=c.toLowerCase(); return p&&(n.indexOf(p)>-1||p.indexOf(n)>-1); })[0]||CLASSES[0];
+    var hit=OPTS.filter(function(c){ var n=c.cls.toLowerCase(); return p&&(n.indexOf(p)>-1||p.indexOf(n)>-1); })[0]||OPTS[0];
+    return hit.v;
   }
+  function optOf(v){ return OPTS.filter(function(c){return c.v===v})[0]||OPTS[0]; }
+  // Register links carry no phone number in the address: hand it over in this tab only.
+  document.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('a[href^="/register"]'); if(a&&cur.phone){ try{ sessionStorage.setItem('nl_reg_phone',cur.phone); }catch(x){} } });
   var FAIL='Check-in did not go through. Check your signal and tap again, or tell a coach.';
   var OFFLINE='Check-in is not connected right now. Please tell a coach.';
 
@@ -208,7 +213,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       $('st-eyebrow').textContent='Not registered';
       $('st-title').textContent='Register first';
       $('st-text').textContent='We don’t have phone '+pretty(cur.phone)+' yet. Register once, a coach approves you, then you can check in.';
-      reg.href='/register?phone='+cur.phone; reg.classList.remove('hidden');
+      reg.href='/register'; reg.classList.remove('hidden');
     } else if(kind==='pending'){
       $('st-eyebrow').textContent='Waiting for approval';
       $('st-title').textContent='Almost there';
@@ -228,7 +233,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       var row=document.createElement('div'); row.className='pick'+(m.on?' on':'');
       var cb=document.createElement('input'); cb.type='checkbox'; cb.id='pk'+i; cb.checked=!!m.on;
       var lb=document.createElement('label'); lb.className='who'; lb.htmlFor=cb.id; lb.textContent=m.display;
-      var sel=document.createElement('select'); sel.setAttribute('aria-label','Class for '+m.display); fillClasses(sel); sel.value=CLASSES.indexOf(m.cls)>-1?m.cls:CLASSES[0];
+      var sel=document.createElement('select'); sel.setAttribute('aria-label','Class for '+m.display); fillClasses(sel); sel.value=optOf(m.cls).v;
       cb.addEventListener('change',function(){m.on=cb.checked; row.classList.toggle('on',m.on); updatePickBtn()});
       sel.addEventListener('change',function(){m.cls=sel.value});
       row.appendChild(cb); row.appendChild(lb); row.appendChild(sel); list.appendChild(row);
@@ -245,7 +250,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       needs.forEach(function(x,i){ var a=document.createElement('a'); a.href=rel(x.link); a.textContent='sign for '+x.display; if(i) pw.appendChild(document.createTextNode(', ')); pw.appendChild(a); });
       pw.classList.remove('hidden');
     } else pw.classList.add('hidden');
-    $('btn-addfam').href='/register?add=1&phone='+cur.phone;
+    $('btn-addfam').href='/register?add=1';
     err($('err-pick')); updatePickBtn();
   }
   function updatePickBtn(){
@@ -261,7 +266,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     if(r.status==='needs_waiver') return status('needs_waiver',r.needs_waiver);
     if(r.status==='no_class') return status('no_class',r);
     if($('p-remember').checked) store(KEY,cur.phone);
-    if(r.checkin_classes&&r.checkin_classes.length){ CLASSES=r.checkin_classes.map(function(c){return c.cls}); CLASS_TIMES={}; r.checkin_classes.forEach(function(c){CLASS_TIMES[c.cls]=c.start}); }
+    if(r.checkin_classes&&r.checkin_classes.length){ OPTS=r.checkin_classes.map(function(c){return {v:c.start+'|'+c.cls,cls:c.cls,start:c.start,label:c.start?c.start+' \u00b7 '+c.cls:c.cls}}); }
     cur.members=r.members.map(function(p){return {key:p.key,display:p.display,cls:bestClass(p.program),on:r.members.length===1}});
     renderPick(r.pending,r.needs_waiver); show('view-pick');
   }
@@ -302,7 +307,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     var btn=this; if(btn.disabled) return;
     var sel=cur.members.filter(function(m){return m.on}); if(!sel.length) return;
     err($('err-pick')); btn.disabled=true;
-    api({action:'checkin',rid:rid(),phone:cur.phone,pin:cur.pin,method:'phone+pin',items:sel.map(function(m){return {key:m.key,cls:m.cls}})})
+    api({action:'checkin',rid:rid(),phone:cur.phone,pin:cur.pin,method:'phone+pin',items:sel.map(function(m){var o=optOf(m.cls); return {key:m.key,cls:o.cls,start:o.start}})})
       .then(function(r){
         btn.disabled=false;
         if(!r.ok){ err($('err-pick'), r.error==='not_approved'?'This member is not approved for check-in yet. Please see a coach.':r.error==='needs_waiver'?'Please sign the waiver first. Go back and tap the sign link.':r.error==='no_class'?'Check-in is closed: no class is open right now.'+(r.next?' Next class: '+r.next+'.':''):pinError(r)); return; }

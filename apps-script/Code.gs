@@ -1,5 +1,5 @@
 /**
- * Next Level MMA — registration, check-in, early check-in, trials, staff dashboard + website editor backend (Google Apps Script)  v20
+ * Next Level MMA — registration, check-in, early check-in, trials, staff dashboard + website editor backend (Google Apps Script)  v21
  * Lives in: NLMMA Members sheet > Extensions > Apps Script > Code.gs   (source of truth: GitHub apps-script/Code.gs)
  * To update: paste this file, Save, then Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy
  *            (keeps the same /exec URL).
@@ -48,6 +48,13 @@
  *   door check-in and early check-in are blocked for anyone without a signed waiver.
  *   A paper waiver counts too: type "Signed (paper) <date>" in that member's waiver cell.
  *   The waiver text lives in WAIVER_SECTIONS below. If you change it, also change WAIVER_VERSION.
+ * v21: MMA only for now (setup removes other programs' rows from the Schedule tab). Early check-in is for TOMORROW's
+ *   classes only (the day before, so the coach can plan; not on class day) and the early page shows who else is coming.
+ *   Coaches add attendance by hand in /staff (Attendance → Add attendance) for any recent class. The admin edits class
+ *   times / days, adds and deletes classes in /staff → Schedule. Today's "arrived" counts every check-in (Attendance tab
+ *   gets a class_start column). Waiver / register links no longer carry names, phones or emails: they carry a private
+ *   key (k=...) and the page asks this script for the details. Faster dashboard (settings + schedule read once per call).
+ *   Run setup once after pasting.
  * v20: staff can send a private 14-day "signed copy" link (WhatsApp / Text / Copy) from /staff; the person opens
  *   nextlevel-mma.com/my-waiver and downloads their signed PDF. Token + expiry kept in the Waivers tab (hidden).
  * v19: after signing, the waiver page offers "Download your signed copy (PDF)"; the signer's email is short with no personal
@@ -74,7 +81,9 @@ var ATTENDANCE = 'Attendance';
 var MEMBER_HEADERS = ['phone', 'first_name', 'last_name', 'program', 'membership', 'parent_name', 'joined', 'active', 'notes',
                       'status', 'pin_hash', 'email', 'emergency_contact', 'waiver'];
 var COL = {}; MEMBER_HEADERS.forEach(function (h, i) { COL[h] = i + 1; }); // 1-based column numbers
-var ATT_HEADERS = ['timestamp', 'date', 'time', 'phone', 'name', 'class', 'method', 'new_member'];
+var ATT_HEADERS = ['timestamp', 'date', 'time', 'phone', 'name', 'class', 'method', 'new_member', 'class_start'];
+var ATT_ADD_DAYS = 14; // coaches can add attendance for classes up to this many days back
+var PROGRAM = 'MMA';  // the only program for now
 var STATUSES = ['Pending', 'Approved', 'Rejected'];
 var MAX_LOOKUPS_PER_MINUTE = 40;  // slows down anyone trying to guess phone numbers
 var MAX_REGISTERS_PER_HOUR = 30;  // slows down spam registrations
@@ -129,6 +138,7 @@ var WAIVER_SECTIONS = [
 var ESIGN_CONSENT = 'I agree that typing my full name below is my electronic signature and has the same legal effect as a handwritten signature.';
 
 function doPost(e) {
+  _MEMO = {};
   try {
     var req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     if (req.website) return json({ ok: false, error: 'bad_request' }); // honeypot
@@ -145,14 +155,27 @@ function doPost(e) {
     if (req.action === 'waiver') return json(signWaiver(req));
     if (req.action === 'waiver_pdf') return json(waiverPdfByToken(req));
     if (req.action === 'trial_classes') return json({ ok: true, classes: upcomingClasses() });
+    if (req.action === 'link_details') return json(linkDetails(req));
+    if (req.action === 'early_board') return json(earlyBoard());
     return json({ ok: false, error: 'unknown_action' });
   } catch (err) {
     return json({ ok: false, error: 'server_error' });
+  } finally {
+    _MEMO = null;
   }
 }
 
+/* Read-once cache for one request (settings, schedule, sheet handles). Off outside doPost, so the editor/timers
+   always read fresh. Speeds up the dashboard a lot: it used to re-read the Settings tab for every member row. */
+var _MEMO = null;
+function memo(key, fn) {
+  if (!_MEMO) return fn();
+  if (!Object.prototype.hasOwnProperty.call(_MEMO, key)) _MEMO[key] = fn();
+  return _MEMO[key];
+}
+
 function doGet() {
-  return json({ ok: true, service: 'Next Level MMA check-in', version: 20 });
+  return json({ ok: true, service: 'Next Level MMA check-in', version: 21 });
 }
 
 /* ---------- actions ---------- */
@@ -189,7 +212,12 @@ function lookup(req) {
   });
   if (!ready.length) return { ok: true, found: true, status: 'needs_waiver', needs_waiver: needs, pending: pending };
   var out = { ok: true, found: true, members: listView(ready), pending: pending, needs_waiver: needs };
-  if (req.today) { out.classes = todayClasses(); out.rsvps = rsvpsFor(phone); out.arrived = rsvpsFor(phone, true); }
+  if (req.early || req.today) {
+    // Early check-in page: tomorrow's classes (v21).
+    var eb = earlyClasses();
+    out.early_date = eb.date; out.early_day = eb.day; out.classes = eb.classes;
+    out.rsvps = rsvpsFor(phone, false, eb.date); out.arrived = {};
+  }
   else {
     // Door check-in: only while a scheduled class is open (30 min before start until it ends).
     var open = openForCheckin();
@@ -270,6 +298,12 @@ function checkin(req) {
     var openNow = checkinWindowOn() ? openForCheckin() : null;
     if (openNow && !openNow.length) return { ok: false, error: 'no_class', next: nextClassText() };
     var openNames = openNow ? openNow.map(function (c) { return c.cls; }) : null;
+    var startOf = function (name, want) { // the open class with this name (the one the member picked if two are open)
+      if (!openNow) return clean(want, 20);
+      var hit = openNow.filter(function (c) { return c.cls === name && (!want || c.start === want); })[0] ||
+                openNow.filter(function (c) { return c.cls === name; })[0];
+      return hit ? hit.start : '';
+    };
     (req.items || []).slice(0, MAX_FAMILY).forEach(function (it) {
       var k = String(it && it.key || '');
       var m = family.filter(function (x) {
@@ -283,7 +317,7 @@ function checkin(req) {
           var prog = String(m.program || '').toLowerCase();
           cls = openNames.filter(function (n) { return prog && (n.toLowerCase().indexOf(prog) > -1 || prog.indexOf(n.toLowerCase()) > -1); })[0] || openNames[0];
         }
-        targets.push({ m: m, cls: cls });
+        targets.push({ m: m, cls: cls, start: startOf(cls, clean(it.start, 20)) });
       }
     });
     if (!targets.length) return { ok: false, error: unsigned.length ? 'needs_waiver' : 'not_approved', names: unsigned };
@@ -297,7 +331,7 @@ function checkin(req) {
       if (!dup) {
         att.appendRow([
           now, Utilities.formatDate(now, tz, 'yyyy-MM-dd'), Utilities.formatDate(now, tz, 'h:mm a'),
-          "'" + phone, full, t.cls, method, 'no'
+          "'" + phone, full, t.cls, method, 'no', t.start || ''
         ]);
         recent[full.toLowerCase()] = true;
       }
@@ -371,7 +405,7 @@ function register(req) {
 
     var today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
     newRow = [
-      "'" + phone, first, last, clean(req.program, 60), '', clean(req.parent, 60), today, true, 'Registered online',
+      "'" + phone, first, last, clean(req.program, 60) || PROGRAM, '', clean(req.parent, 60), today, true, 'Registered online',
       'Pending', hash, email, emergency, 'Accepted ' + Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd h:mm a')
     ];
     var fromTrial = false;
@@ -431,7 +465,7 @@ function trial(req) {
     try { signed = waiverOnFile(phone, nk, email, true); } catch (e) {}
     var picked = pickClass(req.class_id);
     sh.appendRow([now, Utilities.formatDate(now, tz, 'yyyy-MM-dd'), name, email, shownPhone,
-                  clean(req.program, 60), clean(req.experience, 60), 'New', '', signed || 'Not signed yet',
+                  clean(req.program, 60) || PROGRAM, clean(req.experience, 60), 'New', '', signed || 'Not signed yet',
                   picked ? "'" + picked.date : '', picked ? picked.label : '', '']);
   } finally {
     lock.releaseLock();
@@ -464,12 +498,51 @@ function notifyTrial(name, email, phone, program, experience) {
 
 function siteUrl() { return String(settingValue('site_url') || DEFAULT_SITE_URL).replace(/\/+$/, ''); }
 
-/** Personal register link with name / email / phone / program filled in. */
+/** Personal register link for a trial person. v21: a private key instead of their name / email / phone in the address. */
 function registerLink(name, email, phone, program) {
-  var q = [['n', name], ['e', email], ['phone', normPhone(phone)], ['pr', program]]
-    .filter(function (x) { return String(x[1] || '').trim(); })
-    .map(function (x) { return x[0] + '=' + encodeURIComponent(String(x[1]).trim()); });
-  return siteUrl() + '/register' + (q.length ? '?' + q.join('&') : '');
+  return siteUrl() + '/register?k=' + trialToken(name, email, phone);
+}
+
+/* ---------- private link keys (v21) ----------
+   Links we send (waiver, register) carry k=<24 hex> instead of personal details. The key is a keyed hash of who the
+   link is for, so it can't be guessed; the page sends it back (link_details) and gets the details to prefill. */
+function linkSecret() {
+  return memo('link_secret', function () {
+    var props = PropertiesService.getScriptProperties(), s = props.getProperty('LINK_SECRET');
+    if (!s) { s = Utilities.getUuid() + Utilities.getUuid(); props.setProperty('LINK_SECRET', s); }
+    return s;
+  });
+}
+function linkHash(text) {
+  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, linkSecret() + '|' + text, Utilities.Charset.UTF_8);
+  return bytes.map(function (b) { var h = (b & 0xff).toString(16); return h.length === 1 ? '0' + h : h; }).join('').substring(0, 24);
+}
+function memberToken(m) { return linkHash('m|' + normPhone(m.phone) + '|' + memberKey(m.first_name, m.last_name)); }
+function trialToken(name, email, phone) { return linkHash('t|' + nameKey(name) + '|' + String(email || '').trim().toLowerCase() + '|' + normPhone(phone)); }
+
+/** Public: { k } -> who a waiver/register link is for (to prefill the form). */
+function linkDetails(req) {
+  if (!rateOk('ld', 60, 60)) return { ok: false, error: 'busy' };
+  var k = String(req.k || '').toLowerCase();
+  if (!/^[a-f0-9]{24}$/.test(k)) return { ok: false, error: 'not_found' };
+  var mrows = sheet(MEMBERS, MEMBER_HEADERS).getDataRange().getValues();
+  for (var i = 1; i < mrows.length; i++) {
+    var o = {}; MEMBER_HEADERS.forEach(function (h, j) { o[h] = mrows[i][j]; });
+    if (!String(o.first_name || '').trim() || memberToken(o) !== k) continue;
+    var ec = splitEmergency(o.emergency_contact);
+    return { ok: true, kind: 'member', first: String(o.first_name).trim(), last: String(o.last_name || '').trim(),
+             phone: normPhone(o.phone), email: String(o.email || ''), guardian: String(o.parent_name || ''),
+             program: String(o.program || ''), em_name: ec.name, em_phone: ec.phone };
+  }
+  var trows = sheet(TRIALS, TRIAL_HEADERS).getDataRange().getValues();
+  for (var t = trows.length - 1; t >= 1; t--) {
+    var x = trows[t];
+    if (!String(x[2] || '').trim() || trialToken(x[2], x[3], x[4]) !== k) continue;
+    var parts = String(x[2]).trim().split(/\s+/);
+    return { ok: true, kind: 'trial', first: parts.shift() || '', last: parts.join(' '), phone: normPhone(x[4]),
+             email: String(x[3] || ''), program: String(x[5] || '') };
+  }
+  return { ok: false, error: 'not_found' };
 }
 
 /** A new registration whose phone or email matches a trial booking: mark the trial Joined. */
@@ -506,9 +579,7 @@ function linkWith(path, pairs) {
 
 /** Personal waiver link for a member row: participant name, phone, email, parent prefilled. */
 function waiverLinkFor(m, t) {
-  var ec = splitEmergency(m.emergency_contact);
-  return linkWith('/waiver', [['t', t || 'm'], ['n', fullName(m)], ['phone', normPhone(m.phone)], ['e', m.email], ['g', m.parent_name], ['pr', m.program],
-                              ['en', ec.name], ['ep', ec.phone]]);
+  return siteUrl() + '/waiver?k=' + memberToken(m);
 }
 
 /** "Jane Doe, (555) 555-5555" (or older free text) -> { name, phone }. */
@@ -522,7 +593,7 @@ function splitEmergency(s) {
 }
 
 function trialWaiverLink(name, email, phone, program) {
-  return linkWith('/waiver', [['t', 't'], ['n', name], ['phone', normPhone(phone)], ['e', email], ['pr', program]]);
+  return siteUrl() + '/waiver?k=' + trialToken(name, email, phone);
 }
 
 /** The waiver text the /waiver page shows (single source of truth, so the copy emailed matches what was signed). */
@@ -684,9 +755,9 @@ function resendWaiver(m) {
 function waiverPdfByToken(req) {
   if (!rateOk('wp', 60, 3600)) return { ok: false, error: 'busy' };
   var token = String(req.token || '');
-  if (!/^[a-f0-9]{48,80}$/i.test(token)) return { ok: false, error: 'expired' };
+  if (!/^[a-f0-9]{48,80}$/i.test(token)) return { ok: false, error: 'invalid' };
   var sh = sheet(WAIVERS, WAIVER_HEADERS), last = sh.getLastRow();
-  if (last < 2) return { ok: false, error: 'expired' };
+  if (last < 2) return { ok: false, error: 'invalid' };
   var rows = sh.getRange(2, 1, last - 1, WAIVER_HEADERS.length).getValues();
   var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
   for (var i = 0; i < rows.length; i++) {
@@ -708,7 +779,7 @@ function waiverPdfByToken(req) {
              pdf_name: Utilities.formatDate(when, tz, 'yyyy-MM-dd') + ' Waiver - ' + String(r[3]).replace(/[\\\/:*?"<>|]/g, '') + '.pdf',
              expires: Utilities.formatDate(exp, tz, 'MMM d, yyyy') };
   }
-  return { ok: false, error: 'expired' };
+  return { ok: false, error: 'invalid' }; // no such link (mistyped, or replaced by a newer one)
 }
 
 /** The "Waivers" folder next to the Members spreadsheet (created once; id remembered). */
@@ -926,7 +997,7 @@ function readContent() {
 
 /**
  * { phone, pin, class_id, items: [key], cancel: bool }
- * Same day only, until the class starts. Approved + active members only.
+ * v21: only for tomorrow's classes (the day before class). Approved + active members with a signed waiver.
  */
 function rsvp(req) {
   var phone = normPhone(req.phone);
@@ -937,9 +1008,16 @@ function rsvp(req) {
   var bad = checkPin(phone, req.pin, hash);
   if (bad) return bad;
 
-  var cls = todayClasses().filter(function (c) { return c.id === String(req.class_id || ''); })[0];
-  if (!cls) return { ok: false, error: 'no_class' };
-  if (!cls.open) return { ok: false, error: 'class_started' };
+  var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
+  var board = earlyClasses();
+  var id = String(req.class_id || '');
+  var cls = board.classes.filter(function (c) { return c.id === id; })[0];
+  if (!cls) {
+    // A class today (or an old page from yesterday): early check-in for it has closed.
+    var today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+    var idDate = id.split('|')[0];
+    return { ok: false, error: idDate <= today ? 'same_day' : 'no_class', classes: board.classes };
+  }
 
   var people = [];
   (req.items || []).slice(0, MAX_FAMILY).forEach(function (k) {
@@ -953,33 +1031,23 @@ function rsvp(req) {
   var lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
-    var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
-    var today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
     var sh = sheet(RSVPS, RSVP_HEADERS);
     var rows = sh.getDataRange().getValues();
-    var locked = []; // already checked in at the door: their RSVP can't be cancelled
     people.forEach(function (m) {
       var name = fullName(m), row = -1;
       for (var i = 1; i < rows.length; i++) {
-        if (dateKey(rows[i][1], tz) === today && String(rows[i][2]) === cls.id &&
+        if (dateKey(rows[i][1], tz) === board.date && String(rows[i][2]) === cls.id &&
             normPhone(rows[i][5]) === phone && String(rows[i][6]).toLowerCase() === name.toLowerCase()) { row = i + 1; break; }
       }
-      if (req.cancel) {
-        if (row > 0 && String(rows[row - 1][8]) === 'yes') locked.push(display(m));
-        else if (row > 0) sh.getRange(row, 8).setValue('cancelled');
-      } else if (row > 0) {
-        sh.getRange(row, 8).setValue('going');
-      } else {
-        sh.appendRow([new Date(), today, cls.id, cls.cls, cls.start, "'" + phone, name, 'going', '']);
-      }
+      if (req.cancel) { if (row > 0) sh.getRange(row, 8).setValue('cancelled'); }
+      else if (row > 0) sh.getRange(row, 8).setValue('going');
+      else sh.appendRow([new Date(), "'" + board.date, cls.id, cls.cls, cls.start, "'" + phone, name, 'going', '']);
     });
   } finally {
     lock.releaseLock();
   }
-  if (req.cancel && locked.length === people.length) {
-    return { ok: false, error: 'already_arrived', classes: todayClasses(), rsvps: rsvpsFor(phone), arrived: rsvpsFor(phone, true) };
-  }
-  return { ok: true, classes: todayClasses(), rsvps: rsvpsFor(phone), arrived: rsvpsFor(phone, true), locked: locked };
+  var after = earlyClasses();
+  return { ok: true, classes: after.classes, rsvps: rsvpsFor(phone, false, after.date), arrived: {}, locked: [] };
 }
 
 /** { pin } — today's classes with who is coming and who has arrived (coach or admin PIN). */
@@ -993,20 +1061,58 @@ function todayRoster() {
   var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
   var today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
   var classes = todayClasses().map(function (c) { c.going = []; return c; });
-  var byId = {}; classes.forEach(function (c) { byId[c.id] = c; });
+  // Early check-ins (RSVPs made yesterday for today). Older rows may use "tue|6:30 PM|MMA" ids: match on start + class.
   var rows = sheet(RSVPS, RSVP_HEADERS).getDataRange().getValues();
   for (var i = 1; i < rows.length; i++) {
     var r = rows[i];
     if (dateKey(r[1], tz) !== today || String(r[7]) !== 'going') continue;
-    var c = byId[String(r[2])];
-    if (c) c.going.push({ name: String(r[6]), arrived: String(r[8]) === 'yes' });
+    var rid = String(r[2]);
+    var c = classes.filter(function (x) { return rid === x.id || rid.slice(-(x.start.length + x.cls.length + 2)) === '|' + x.start + '|' + x.cls; })[0];
+    if (c && !c.going.some(function (g) { return g.name.toLowerCase() === String(r[6]).toLowerCase(); })) {
+      c.going.push({ name: String(r[6]), arrived: String(r[8]) === 'yes', rsvp: true });
+    }
   }
+  // Who actually checked in today (door, or added by a coach) counts as arrived, early check-in or not.
+  var early = checkinEarlyMinutes();
+  todayAttendance(today, tz).forEach(function (a) {
+    var c = classForAttendance(classes, a, early);
+    if (!c) return;
+    var g = c.going.filter(function (x) { return x.name.toLowerCase() === a.name.toLowerCase(); })[0];
+    if (g) g.arrived = true;
+    else c.going.push({ name: a.name, arrived: true, rsvp: false });
+  });
   classes.forEach(function (c) {
     c.going.sort(function (a, b) { return a.name.localeCompare(b.name); });
-    c.count = c.going.length;
+    c.count = c.going.filter(function (g) { return g.rsvp; }).length;
     c.arrived = c.going.filter(function (g) { return g.arrived; }).length;
   });
   return { ok: true, date: Utilities.formatDate(new Date(), tz, 'EEEE, MMM d'), classes: classes };
+}
+
+/** Today's Attendance rows: [{ name, cls, start, min }] (start = class_start column, min = check-in time in minutes). */
+function todayAttendance(today, tz) {
+  var sh = sheet(ATTENDANCE, ATT_HEADERS), last = sh.getLastRow(), out = [];
+  if (last < 2) return out;
+  var n = Math.min(500, last - 1);
+  var rows = sh.getRange(last - n + 1, 1, n, ATT_HEADERS.length).getValues();
+  rows.forEach(function (a) {
+    if ((dateKey(a[1], tz) || (a[0] instanceof Date ? Utilities.formatDate(a[0], tz, 'yyyy-MM-dd') : '')) !== today) return;
+    var t = a[2] instanceof Date ? Utilities.formatDate(a[2], tz, 'h:mm a') : String(a[2] || '');
+    out.push({ name: String(a[4] || '').trim(), cls: String(a[5] || '').trim(), start: timeText(a[8], tz), min: toMinutes(t) });
+  });
+  return out;
+}
+
+/** Which of today's classes an Attendance row belongs to: its class_start if saved, else the class open at that time. */
+function classForAttendance(classes, a, early) {
+  if (!a.name) return null;
+  var same = classes.filter(function (c) { return c.cls.toLowerCase() === a.cls.toLowerCase(); });
+  if (a.start) { var exact = same.filter(function (c) { return c.start === a.start; })[0]; if (exact) return exact; }
+  var inWin = same.filter(function (c) {
+    var end = c.endMin > c.startMin ? c.endMin : c.startMin + 120;
+    return a.min >= c.startMin - early && a.min <= end;
+  })[0];
+  return inWin || same[0] || null;
 }
 
 /* ---------- staff dashboard ---------- */
@@ -1065,8 +1171,9 @@ function staff(req) {
     var arows = ash.getRange(alast - an + 1, 1, an, ATT_HEADERS.length).getValues();
     for (var k = arows.length - 1; k >= 0; k--) {
       var a = arows[k];
-      var item = { date: dateKey(a[1], tz) || fmt(a[0], 'yyyy-MM-dd'), time: fmt(a[2], 'h:mm a') || fmt(a[0], 'h:mm a'),
-                   name: String(a[4] || ''), cls: String(a[5] || ''), method: String(a[6] || '') };
+      var item = { row: alast - an + 1 + k, date: dateKey(a[1], tz) || fmt(a[0], 'yyyy-MM-dd'), time: fmt(a[2], 'h:mm a') || fmt(a[0], 'h:mm a'),
+                   name: String(a[4] || ''), cls: String(a[5] || ''), method: String(a[6] || ''), start: timeText(a[8], tz) };
+      item.added = /^added by/i.test(item.method);
       if (admin) item.phone = prettyPhone(normPhone(a[3]));
       attendance.push(item);
     }
@@ -1082,12 +1189,14 @@ function staff(req) {
                   status: String(x[7] || 'New'), notes: String(x[8] || ''),
                   waiver: /^signed/i.test(String(x[9] || '')) ? 'signed' : '',
                   class_date: dateKey(x[10], tz), class_label: trialClassText(x[10], x[11], tz),
-                  waiver_link: trialWaiverLink(String(x[2]), String(x[3] || ''), normPhone(x[4]), String(x[5] || '')) });
+                  waiver_link: trialWaiverLink(String(x[2]), String(x[3] || ''), normPhone(x[4]), String(x[5] || '')),
+                  register_link: registerLink(String(x[2]), String(x[3] || ''), String(x[4] || ''), String(x[5] || '')) });
   }
 
   var out = { ok: true, role: auth.role, roster: todayRoster(), members: members, attendance: attendance,
               trials: trials, trial_statuses: TRIAL_STATUSES, site_url: siteUrl(), waiver_required: waiverRequired(),
-              trial_classes: upcomingClasses(), trials_today: trialsOn(Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd')) };
+              trial_classes: upcomingClasses(), trials_today: trialsOn(Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd')),
+              attendance_classes: attendanceClasses(), att_add_days: ATT_ADD_DAYS };
   if (auth.role === 'admin') {
     var wfid = PropertiesService.getScriptProperties().getProperty('WAIVER_FOLDER_ID');
     out.waiver_folder_url = wfid ? 'https://drive.google.com/drive/folders/' + wfid : '';
@@ -1237,7 +1346,44 @@ function staffAction(req) {
       msh.getRange(mrow, COL.status).setValue(String(req.status));
       return { ok: true };
     }
+    if (op === 'attendance_add') return addAttendance(req, auth.role);
+    if (op === 'attendance_remove') {
+      var xsh = sheet(ATTENDANCE, ATT_HEADERS), xrow = Number(req.row);
+      if (!(xrow >= 2 && xrow <= xsh.getLastRow())) return { ok: false, error: 'changed' };
+      var xv = xsh.getRange(xrow, 1, 1, ATT_HEADERS.length).getValues()[0];
+      var xtz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
+      if (String(xv[4]).trim() !== String(req.name || '').trim() || dateKey(xv[1], xtz) !== String(req.date || '')) return { ok: false, error: 'changed' };
+      // Coaches can undo only what was added by hand; the admin can remove any check-in.
+      if (!admin && !/^added by/i.test(String(xv[6]))) return { ok: false, error: 'admin_only' };
+      xsh.deleteRow(xrow);
+      return { ok: true };
+    }
     if (!admin) return { ok: false, error: 'admin_only' };
+
+    if (op === 'schedule_save' || op === 'schedule_add') {
+      var esh = sheet(SCHEDULE, SCHEDULE_HEADERS), erow = 0;
+      if (op === 'schedule_save') {
+        erow = Number(req.row);
+        if (!(erow >= 2 && erow <= esh.getLastRow())) return { ok: false, error: 'changed' };
+        if (String(esh.getRange(erow, 4).getValue()) !== String(req.cls || '')) return { ok: false, error: 'changed' };
+      }
+      var e = scheduleEntry(req);
+      if (e.error) return { ok: false, error: e.error };
+      if (op === 'schedule_add') { erow = esh.getLastRow() + 1; }
+      esh.getRange(erow, 1, 1, 5).setNumberFormat('@');
+      esh.getRange(erow, 1, 1, 5).setValues([[e.day, e.start, e.end, e.cls, e.coach]]);
+      if (op === 'schedule_add') esh.getRange(erow, 6).setValue(req.active === false ? 'FALSE' : 'TRUE');
+      return { ok: true, row: erow, day: e.day, start: e.start, end: e.end, cls: e.cls, coach: e.coach };
+    }
+    if (op === 'schedule_delete') {
+      var dsh = sheet(SCHEDULE, SCHEDULE_HEADERS), drow = Number(req.row);
+      if (!(drow >= 2 && drow <= dsh.getLastRow())) return { ok: false, error: 'changed' };
+      var dv = dsh.getRange(drow, 1, 1, 4).getValues()[0];
+      var dtz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
+      if (String(dv[3]) !== String(req.cls || '') || timeText(dv[1], dtz) !== String(req.start || '')) return { ok: false, error: 'changed' };
+      dsh.deleteRow(drow);
+      return { ok: true };
+    }
 
     if (op === 'member_active') {
       var ash = sheet(MEMBERS, MEMBER_HEADERS);
@@ -1305,12 +1451,90 @@ function staffAction(req) {
   }
 }
 
+/* ---------- coach attendance (v21) ---------- */
+
+/** Classes a coach can add attendance for: today's (once started, or within the door window) and the last ATT_ADD_DAYS days. */
+function attendanceClasses() {
+  var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone(), now = new Date();
+  var today = Utilities.formatDate(now, tz, 'yyyy-MM-dd');
+  var nowMin = Number(Utilities.formatDate(now, tz, 'H')) * 60 + Number(Utilities.formatDate(now, tz, 'm'));
+  var early = checkinEarlyMinutes(), out = [];
+  for (var k = 0; k <= ATT_ADD_DAYS; k++) {
+    var ds = addDays(today, -k, tz);
+    var day = Utilities.formatDate(new Date(ds + 'T12:00:00'), tz, 'EEE, MMM d');
+    classesOnDate(ds, tz).slice().reverse().forEach(function (c) {
+      if (k === 0 && nowMin < c.startMin - early) return; // hasn't started yet
+      out.push({ id: ds + '|' + c.start + '|' + c.cls, date: ds, start: c.start, cls: c.cls,
+                 label: (k === 0 ? 'Today' : k === 1 ? 'Yesterday' : day) + ' \u00b7 ' + c.start + ' \u00b7 ' + c.cls });
+    });
+  }
+  return out;
+}
+
+/** { class_id, members: [{ row, name }] } — coach/admin marks members as attended for a recent class. */
+function addAttendance(req, role) {
+  var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
+  var id = String(req.class_id || '');
+  var cl = attendanceClasses().filter(function (c) { return c.id === id; })[0];
+  if (!cl) return { ok: false, error: 'bad_class' };
+  var list = (req.members || []).slice(0, 60);
+  if (!list.length) return { ok: false, error: 'bad_value' };
+  var msh = sheet(MEMBERS, MEMBER_HEADERS), mlast = msh.getLastRow();
+  var ash = sheet(ATTENDANCE, ATT_HEADERS), alast = ash.getLastRow();
+  // Already recorded for this class (same date + class + start, or an older row with no start)?
+  var have = {};
+  if (alast >= 2) {
+    var n = Math.min(3000, alast - 1);
+    ash.getRange(alast - n + 1, 1, n, ATT_HEADERS.length).getValues().forEach(function (a) {
+      if (dateKey(a[1], tz) !== cl.date || String(a[5]).trim().toLowerCase() !== cl.cls.toLowerCase()) return;
+      var st = timeText(a[8], tz);
+      if (!st || st === cl.start) have[String(a[4]).trim().toLowerCase()] = true;
+    });
+  }
+  var now = new Date(), added = [], already = [], refused = [], noWaiver = [], rowsOut = [];
+  list.forEach(function (x) {
+    var row = Number(x && x.row);
+    if (!(row >= 2 && row <= mlast)) { refused.push(String(x && x.name || '')); return; }
+    var v = msh.getRange(row, 1, 1, MEMBER_HEADERS.length).getValues()[0], o = {};
+    MEMBER_HEADERS.forEach(function (h, j) { o[h] = v[j]; });
+    var full = fullName(o);
+    if (full !== String(x.name || '') || statusOf(o) !== 'approved' || !isActive(o)) { refused.push(String(x.name || '')); return; }
+    if (have[full.toLowerCase()]) { already.push(full); return; }
+    have[full.toLowerCase()] = true;
+    if (!waiverOk(o, true)) noWaiver.push(full);
+    rowsOut.push([now, "'" + cl.date, cl.start, "'" + normPhone(o.phone), full, cl.cls, 'added by ' + role, 'no', cl.start]);
+    added.push(full);
+    if (cl.date === Utilities.formatDate(now, tz, 'yyyy-MM-dd')) { try { markArrived(normPhone(o.phone), [full]); } catch (e) {} }
+  });
+  if (rowsOut.length) ash.getRange(ash.getLastRow() + 1, 1, rowsOut.length, ATT_HEADERS.length).setValues(rowsOut);
+  return { ok: true, added: added, already: already, refused: refused, no_waiver: noWaiver, label: cl.label };
+}
+
+/** Validates a Schedule row from the dashboard. Times come as "18:30" or "6:30 PM"; days as "Tue" or "Mon, Wed". */
+function scheduleEntry(req) {
+  var DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  var raw = String(req.day || '').toLowerCase();
+  var days = [];
+  if (/daily|every/.test(raw)) days = NAMES.slice();
+  else raw.split(/[^a-z]+/).forEach(function (d) { var i = DAYS.indexOf(d.substring(0, 3)); if (i > -1 && days.indexOf(NAMES[i]) < 0) days.push(NAMES[i]); });
+  days.sort(function (a, b) { return NAMES.indexOf(a) - NAMES.indexOf(b); });
+  if (!days.length) return { error: 'bad_day' };
+  var sm = toMinutes(req.start), em = String(req.end || '').trim() ? toMinutes(req.end) : -1;
+  if (sm < 0) return { error: 'bad_time' };
+  if (String(req.end || '').trim() && (em < 0 || em <= sm)) return { error: 'bad_end' };
+  var cls = clean(req.cls_new !== undefined ? req.cls_new : req.cls, 60) || PROGRAM;
+  return { day: days.join(', '), start: timeText(String(req.start), ''), end: em >= 0 ? timeText(String(req.end), '') : '',
+           cls: cls, coach: clean(req.coach, 60) };
+}
+
 /** Today's classes from the Schedule tab, in start-time order. open = class has not started yet. */
 /** Classes on one calendar day (yyyy-MM-dd) from the Schedule tab, sorted by start time. */
+function scheduleRows() { return memo('schedule', function () { return sheet(SCHEDULE, SCHEDULE_HEADERS).getDataRange().getValues(); }); }
+
 function classesOnDate(dateStr, tz) {
   var d = new Date(dateStr + 'T12:00:00');
   var dow = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][d.getDay()];
-  var rows = sheet(SCHEDULE, SCHEDULE_HEADERS).getDataRange().getValues();
+  var rows = scheduleRows();
   var out = [];
   for (var i = 1; i < rows.length; i++) {
     var r = rows[i];
@@ -1321,7 +1545,7 @@ function classesOnDate(dateStr, tz) {
     var start = timeText(r[1], tz), startMin = toMinutes(start);
     if (startMin < 0) continue;
     var end = timeText(r[2], tz), endMin = toMinutes(end);
-    out.push({ cls: cls, start: start, startMin: startMin, end: endMin >= 0 ? end : '', endMin: endMin });
+    out.push({ cls: cls, start: start, startMin: startMin, end: endMin >= 0 ? end : '', endMin: endMin, coach: clean(r[4], 60) });
   }
   out.sort(function (a, b) { return a.startMin - b.startMin; });
   return out;
@@ -1363,33 +1587,71 @@ function trialClassText(dateVal, cls, tz) {
 }
 
 function todayClasses() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var tz = ss.getSpreadsheetTimeZone();
+  var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
   var now = new Date();
-  var dow = Utilities.formatDate(now, tz, 'EEE').toLowerCase().substring(0, 3); // mon, tue, ...
+  var today = Utilities.formatDate(now, tz, 'yyyy-MM-dd');
   var nowMin = Number(Utilities.formatDate(now, tz, 'H')) * 60 + Number(Utilities.formatDate(now, tz, 'm'));
-  var rows = sheet(SCHEDULE, SCHEDULE_HEADERS).getDataRange().getValues();
-  var out = [];
+  return classesOnDate(today, tz).map(function (c) {
+    return { id: today + '|' + c.start + '|' + c.cls, cls: c.cls, start: c.start, end: c.end, coach: c.coach,
+             open: nowMin < c.startMin, startMin: c.startMin, endMin: c.endMin };
+  });
+}
+
+/** yyyy-MM-dd plus n days (calendar days, safe across daylight-saving changes). */
+function addDays(ds, n, tz) {
+  var d = new Date(ds + 'T12:00:00');
+  d.setDate(d.getDate() + n);
+  return Utilities.formatDate(d, tz, 'yyyy-MM-dd');
+}
+
+/** "Ahmad Khatem" -> "Ahmad K." (what other members see on the early check-in page). */
+function shortName(full) {
+  var p = String(full || '').trim().split(/\s+/);
+  return p.length > 1 ? p[0] + ' ' + p[p.length - 1].charAt(0).toUpperCase() + '.' : (p[0] || '');
+}
+
+/**
+ * v21 early check-in: only for TOMORROW's classes (the day before class), so the coach can plan the next day.
+ * Returns { date, day, classes: [{ id, cls, start, end, coach, count, names: ['Ahmad K.', ...] }] }.
+ */
+function earlyClasses() {
+  var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
+  var ds = addDays(Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd'), 1, tz);
+  var list = classesOnDate(ds, tz).map(function (c) {
+    return { id: ds + '|' + c.start + '|' + c.cls, cls: c.cls, start: c.start, end: c.end, coach: c.coach, count: 0, names: [] };
+  });
+  var byId = {}; list.forEach(function (c) { byId[c.id] = c; });
+  var rows = sheet(RSVPS, RSVP_HEADERS).getDataRange().getValues();
   for (var i = 1; i < rows.length; i++) {
     var r = rows[i];
-    var cls = clean(r[3], 60);
-    if (!cls || String(r[5]).toUpperCase() === 'FALSE') continue;
-    var days = String(r[0] || '').toLowerCase().split(/[^a-z]+/).filter(String).map(function (d) { return d.substring(0, 3); });
-    if (days.indexOf(dow) < 0 && days.indexOf('dai') < 0 && days.indexOf('eve') < 0) continue;
-    var start = timeText(r[1], tz), end = timeText(r[2], tz);
-    var startMin = toMinutes(start);
-    if (startMin < 0) continue;
-    out.push({ id: dow + '|' + start + '|' + cls, cls: cls, start: start, end: end, coach: clean(r[4], 60),
-               open: nowMin < startMin, startMin: startMin });
+    if (dateKey(r[1], tz) !== ds || String(r[7]) !== 'going') continue;
+    var c = byId[String(r[2])];
+    if (!c) continue;
+    var sn = shortName(r[6]);
+    c.count++;
+    if (sn && c.names.indexOf(sn) < 0) c.names.push(sn);
   }
-  out.sort(function (a, b) { return a.startMin - b.startMin; });
+  list.forEach(function (c) { c.names.sort(); });
+  return { date: ds, day: Utilities.formatDate(new Date(ds + 'T12:00:00'), tz, 'EEEE, MMM d'), classes: list };
+}
+
+/** Public (no PIN): tomorrow's classes with who's coming, so the early page can motivate people before they log in. */
+function earlyBoard() {
+  if (!rateOk('eb', 120, 60)) return { ok: false, error: 'busy' };
+  var b = earlyClasses();
+  var out = { ok: true, date: b.date, day: b.day, classes: b.classes };
+  if (!b.classes.length) {
+    var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
+    var nx = upcomingClasses().filter(function (c) { return c.date > b.date; })[0];
+    if (nx) { out.next = nx.label; out.opens = Utilities.formatDate(new Date(addDays(nx.date, -1, tz) + 'T12:00:00'), tz, 'EEEE, MMM d'); }
+  }
   return out;
 }
 
 /** { class_id: [memberKey, ...] } of today's "going" RSVPs for this phone (onlyArrived: those already checked in at the door). */
-function rsvpsFor(phone, onlyArrived) {
+function rsvpsFor(phone, onlyArrived, ds) {
   var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
-  var today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  var today = ds || Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
   var rows = sheet(RSVPS, RSVP_HEADERS).getDataRange().getValues();
   var out = {};
   for (var i = 1; i < rows.length; i++) {
@@ -1418,14 +1680,16 @@ function markArrived(phone, names) {
   }
 }
 
+function settingRows() { return memo('settings', function () { return sheet(SETTINGS, SETTINGS_HEADERS).getDataRange().getValues(); }); }
+
 function hasSetting(key) {
-  var rows = sheet(SETTINGS, SETTINGS_HEADERS).getDataRange().getValues();
+  var rows = settingRows();
   for (var i = 1; i < rows.length; i++) if (String(rows[i][0]).trim() === key) return true;
   return false;
 }
 
 function settingValue(key) {
-  var rows = sheet(SETTINGS, SETTINGS_HEADERS).getDataRange().getValues();
+  var rows = settingRows();
   for (var i = 1; i < rows.length; i++) if (String(rows[i][0]).trim() === key) return rows[i][1];
   return '';
 }
@@ -1580,6 +1844,13 @@ function display(m) {
 }
 
 function sheet(name, headers) {
+  if (_MEMO && _MEMO['sh_' + name]) return _MEMO['sh_' + name];
+  var sh = sheetRaw(name, headers);
+  if (_MEMO) _MEMO['sh_' + name] = sh;
+  return sh;
+}
+
+function sheetRaw(name, headers) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sh = ss.getSheetByName(name);
   if (!sh) {
@@ -1669,7 +1940,7 @@ function setup() {
   if (sc.getLastRow() < 2) {
     sc.getRange(2, 1, 2, 6).setValues([
       ['Mon, Wed', '6:00 PM', '7:00 PM', 'MMA', '', 'FALSE'],
-      ['Sat', '10:00 AM', '11:00 AM', 'Kids & Teens', '', 'FALSE']
+      ['Sat', '10:00 AM', '11:00 AM', 'MMA', '', 'FALSE']
     ]);
     sc.getRange('G1').setValue('EXAMPLE rows (active = FALSE). Replace with the real schedule and set active to TRUE. Day can be "Mon, Wed, Fri".');
   }
@@ -1711,5 +1982,21 @@ function setup() {
   waiverFolder();
   makeMissingWaiverPdfs();
 
+  // v21: MMA only for now: remove other programs' classes (BJJ, Muay Thai, Wrestling, Kids & Teens, Open Mat) from the
+  // Schedule tab. Members and trials keep whatever they signed up with.
+  removeOtherPrograms();
+  sc.getRange('A:E').setNumberFormat('@');
+  linkSecret();
+
   MailApp.getRemainingDailyQuota(); // triggers the email permission prompt now
+}
+
+/** Deletes Schedule rows for any class that isn't MMA. Returns how many were removed. */
+function removeOtherPrograms() {
+  var sh = sheet(SCHEDULE, SCHEDULE_HEADERS), rows = sh.getDataRange().getValues(), n = 0;
+  for (var i = rows.length - 1; i >= 1; i--) {
+    var cls = String(rows[i][3] || '').trim();
+    if (cls && cls.toLowerCase() !== PROGRAM.toLowerCase()) { sh.deleteRow(i + 1); n++; }
+  }
+  return n;
 }

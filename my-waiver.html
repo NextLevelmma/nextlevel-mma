@@ -63,7 +63,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
   if(!/^[a-f0-9]{48,80}$/i.test(token)) return fail('This link is not complete. Ask the front desk to send you a new one.');
   fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'waiver_pdf',token:token})})
     .then(function(r){return r.json()}).then(function(r){
-      if(!r.ok) return fail(r.error==='busy'?'Lots of requests right now. Wait a minute and reload.':'This link has expired. Ask the front desk to send you a new one.');
+      if(!r.ok) return fail(r.error==='busy'?'Lots of requests right now. Wait a minute and reload.':r.error==='expired'?'This link has expired. Ask the front desk to send you a new one.':'This link isn\u2019t valid. Check that you opened the whole link, or ask the front desk to send you a new one.');
       var bin=atob(r.pdf_b64), bytes=new Uint8Array(bin.length);
       for(var i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
       var dl=$('m-dl'); dl.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'})); dl.setAttribute('download',r.pdf_name||'Signed waiver.pdf');

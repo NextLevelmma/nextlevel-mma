@@ -38,3 +38,12 @@ Members tab, column J `status`: Pending → Approved / Rejected. Forgot PIN: cle
 ## Signed copy links (v20)
 - /staff → Members/Trials → Signed ✓ → **Share copy link** makes a private link (valid 14 days) and offers WhatsApp / Text / Copy.
 - The person opens nextlevel-mma.com/my-waiver and downloads their signed PDF. A new link replaces the old one.
+
+## MMA only, early check-in, coach attendance, schedule editing (v21)
+- **MMA only for now.** The homepage shows one program; register and trial forms no longer ask for a program (saved as MMA). Running `setup` once deletes the other programs' classes (BJJ, Muay Thai, Wrestling, Kids & Teens, Open Mat) from the Schedule tab. Members and trials keep their old program value.
+- **Early check-in is the day before.** /early lists **tomorrow's** classes only, open until midnight, so the coach knows who's coming. On class day members just check in at the door. The page shows everyone who's coming (first name + last initial) before they log in.
+- **Add attendance (coach + admin).** /staff → Attendance → **Add attendance**: pick a class (today once it's open, or up to 14 days back), tick members, **Mark attended**. Rows say `added by coach` / `added by admin`. Coaches can remove only hand-added rows (✕); the admin can remove any.
+- **Schedule editing (admin).** /staff → Schedule: change day, start, end, class name and coach (then **Save**), switch on/off, **Delete**, or **Add a class**.
+- **Today's count** now includes everyone who checked in (walk-ins too), not just early check-ins. The Attendance tab has a new `class_start` column.
+- **Private links.** Waiver and register links now look like `/waiver?k=…` and `/register?k=…`. No names, phones or emails are in the address; the page asks the backend who the link is for. Links sent before v21 still work.
+- Faster dashboard: Settings and Schedule are read once per request.

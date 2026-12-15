@@ -82,8 +82,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
         </div>
         <div class="field"><label for="r-phone">Phone <small>(a family can share one number)</small></label><input type="tel" id="r-phone" autocomplete="tel" inputmode="tel" placeholder="(555) 555-5555" required></div>
         <div class="field"><label for="r-email">Email <small>(preferred, optional)</small></label><input type="email" id="r-email" autocomplete="email"></div>
-        <div class="field"><label for="r-program">Program</label><select id="r-program"></select></div>
-        <div class="field"><label for="r-parent">Parent / guardian name <small>(kids &amp; teens only)</small></label><input type="text" id="r-parent"></div>
+        <div class="field"><label for="r-parent">Parent / guardian name <small>(under 18 only)</small></label><input type="text" id="r-parent"></div>
         <div class="row2">
           <div class="field"><label for="r-emname">Emergency contact name</label><input type="text" id="r-emname" autocomplete="off" placeholder="Jane Doe" required></div>
           <div class="field"><label for="r-emphone">Emergency contact phone</label><input type="tel" id="r-emphone" inputmode="tel" autocomplete="off" placeholder="(555) 555-5555" required></div>
@@ -121,24 +120,36 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
 (function(){
   var API=((window.NLMMA_CMS||{}).checkinUrl||'').trim();
   if(!/^https:\/\/script\.google\.com\//.test(API)) API='';
-  var CLASSES=['MMA','Brazilian Jiu-Jitsu','Muay Thai','Wrestling','Kids & Teens'];
+  var PROGRAM='MMA'; // the only program for now
   var $=function(id){return document.getElementById(id)};
   function fmt(d){return d.toLocaleString([], {weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}
   function tick(){$('clock').textContent=fmt(new Date())} tick(); setInterval(tick,30000);
   function digits(p){var d=String(p||'').replace(/\D/g,''); if(d.length===11&&d[0]==='1') d=d.slice(1); return d}
   function pretty(d){return d.length===10?'('+d.slice(0,3)+') '+d.slice(3,6)+'-'+d.slice(6):d}
   function err(msg){var b=$('err-reg'); if(!msg){b.classList.add('hidden');return} b.textContent=msg; b.classList.remove('hidden'); b.scrollIntoView({block:'center'})}
-  CLASSES.forEach(function(c){var o=document.createElement('option');o.textContent=c;$('r-program').appendChild(o)});
   ['r-pin','r-pin2'].forEach(function(i){var el=$(i); el.addEventListener('input',function(){var v=el.value.replace(/\D/g,'').slice(0,4); if(v!==el.value) el.value=v;})});
 
-  // ?phone=5555555555&add=1 : adding a family member to a number that already has a PIN
+  // ?add=1 : adding a family member to a number that already has a PIN. The phone comes from the check-in page
+  // (kept in this tab only), never in the address. Older links with ?phone= / ?n= still work, then get cleaned up.
   var q=new URLSearchParams(location.search);
   var adding=q.get('add')==='1';
-  if(q.get('phone')) $('r-phone').value=pretty(digits(q.get('phone')));
-  // Invite link from a trial booking: ?n=Full Name&e=email&pr=Program
+  var savedPhone=''; try{ savedPhone=sessionStorage.getItem('nl_reg_phone')||''; sessionStorage.removeItem('nl_reg_phone'); }catch(x){}
+  if(q.get('phone')||savedPhone) $('r-phone').value=pretty(digits(q.get('phone')||savedPhone));
   if(q.get('n')){ var parts=q.get('n').trim().split(/\s+/); $('r-first').value=parts.shift()||''; $('r-last').value=parts.join(' '); }
   if(q.get('e')) $('r-email').value=q.get('e');
-  if(q.get('pr')){ var sel=$('r-program'); for(var i=0;i<sel.options.length;i++) if(sel.options[i].text===q.get('pr')){ sel.selectedIndex=i; break; } }
+  // Invite link from a trial booking: ?k=<private key> -> ask the club system who it's for.
+  var key=(q.get('k')||'').toLowerCase();
+  if(/^[a-f0-9]{24}$/.test(key)&&API){
+    fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'link_details',k:key})})
+      .then(function(r){return r.json()}).then(function(r){
+        if(!r||!r.ok) return;
+        if(!$('r-first').value) $('r-first').value=r.first||'';
+        if(!$('r-last').value) $('r-last').value=r.last||'';
+        if(!$('r-phone').value&&r.phone) $('r-phone').value=pretty(r.phone);
+        if(!$('r-email').value) $('r-email').value=r.email||'';
+      }).catch(function(){});
+  }
+  if(q.get('phone')||q.get('n')||q.get('e')){ try{ var keep=new URLSearchParams(); if(adding) keep.set('add','1'); if(key) keep.set('k',key); history.replaceState(null,'',location.pathname+(keep.toString()?'?'+keep:'')); }catch(x){} }
   function familyMode(on){
     adding=on;
     $('f-eyebrow').textContent=on?'Add family member':'Become a member';
@@ -162,7 +173,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     e.preventDefault();
     var btn=$('btn-reg'); if(btn.disabled||$('r-hp').value) return; err();
     var d={action:'register',phone:digits($('r-phone').value),pin:$('r-pin').value,first:$('r-first').value.trim(),last:$('r-last').value.trim(),
-           email:$('r-email').value.trim(),program:$('r-program').value,parent:$('r-parent').value.trim(),em_name:$('r-emname').value.trim(),em_phone:digits($('r-emphone').value),emergency:($('r-emname').value.trim()+', '+$('r-emphone').value.trim()).replace(/^, |, $/,''),waiver:$('r-waiver').checked};
+           email:$('r-email').value.trim(),program:PROGRAM,parent:$('r-parent').value.trim(),em_name:$('r-emname').value.trim(),em_phone:digits($('r-emphone').value),emergency:($('r-emname').value.trim()+', '+$('r-emphone').value.trim()).replace(/^, |, $/,''),waiver:$('r-waiver').checked};
     if(!d.first||!d.last) return err(ERR.missing_name);
     if(d.phone.length!==10) return err(ERR.bad_phone);
     if(d.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) return err(ERR.bad_email);
@@ -171,11 +182,11 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     if(!adding&&d.pin!==$('r-pin2').value) return err('The two PINs don’t match.');
     if(!d.waiver) return err(ERR.missing_waiver);
     if(!API) return err('Registration is not connected right now. Please ask a coach.');
-    btn.disabled=true;
+    btn.disabled=true; var label=btn.textContent; btn.textContent='Registering\u2026';
     fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(d)})
       .then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); })
       .then(function(r){
-        btn.disabled=false;
+        btn.disabled=false; btn.textContent=label;
         if(r.ok){
           $('done-text').textContent=d.first+' '+d.last+' is registered with phone ending '+d.phone.slice(-4)+'.';
           var wl=''; try{ if(r.waiver_link){ var u=new URL(r.waiver_link); wl=u.pathname+u.search; } }catch(x){}
@@ -189,7 +200,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
         if(r.error==='already_registered') return err(d.first+' '+d.last+' is already registered on this number'+(r.status==='pending'?' and waiting for approval.':'. Go to Check in.'));
         err(ERR[r.error]||'Registration did not go through. Try again, or ask a coach.');
       })
-      .catch(function(){btn.disabled=false;err('Registration did not go through. Check your signal and try again.')});
+      .catch(function(){btn.disabled=false;btn.textContent=label;err('Registration did not go through. Check your signal and try again.')});
   });
 
   // Another family member: keep phone + PIN, clear the person.

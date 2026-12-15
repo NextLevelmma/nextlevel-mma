@@ -147,19 +147,27 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
   $('w-dob').max=todayIso;
   $('w-date').textContent=now.toLocaleDateString([], {year:'numeric',month:'long',day:'numeric'});
 
-  // Link params: t=m (member) / t=t (trial), n=participant name, phone, e=email, g=parent/guardian
+  // v21 links: ?k=<private key>. The page asks the club system who the link is for, so no name / phone / email
+  // ever sits in the address. Older links (t, n, phone, e, g, en, ep) still work.
   var q=new URLSearchParams(location.search);
   var kind=q.get('t')==='t'?'trial':'member';
-  if(q.get('n')){ var parts=q.get('n').trim().split(/\s+/); $('w-first').value=parts.shift()||''; $('w-last').value=parts.join(' '); }
-  if(q.get('phone')) $('w-phone').value=pretty(digits(q.get('phone')));
-  if(q.get('e')) $('w-email').value=q.get('e');
-  if(q.get('g')) $('w-gname').value=q.get('g');
-  if(q.get('en')) $('w-emname').value=q.get('en');
-  if(q.get('ep')) $('w-emphone').value=pretty(digits(q.get('ep')));
-  if(kind==='member'&&q.get('n')){
-    $('w-first').readOnly=true; $('w-last').readOnly=true; $('w-name-lock').classList.remove('hidden');
+  function prefill(d){
+    if(d.first!==undefined){ $('w-first').value=d.first; $('w-last').value=d.last||''; }
+    if(d.phone) $('w-phone').value=pretty(digits(d.phone));
+    if(d.email) $('w-email').value=d.email;
+    if(d.guardian) $('w-gname').value=d.guardian;
+    if(d.em_name) $('w-emname').value=d.em_name;
+    if(d.em_phone) $('w-emphone').value=pretty(digits(d.em_phone));
+    if(kind==='member'&&d.first){ $('w-first').readOnly=true; $('w-last').readOnly=true; $('w-name-lock').classList.remove('hidden'); }
+    $('w-trial-tip').classList.toggle('hidden',kind!=='trial');
   }
-  if(kind==='trial') $('w-trial-tip').classList.remove('hidden');
+  if(q.get('n')){ var parts=q.get('n').trim().split(/\s+/);
+    prefill({first:parts.shift()||'',last:parts.join(' '),phone:q.get('phone'),email:q.get('e'),guardian:q.get('g'),em_name:q.get('en'),em_phone:q.get('ep')}); }
+  else prefill({});
+  var key=(q.get('k')||'').toLowerCase();
+  if(/^[a-f0-9]{24}$/.test(key)&&API){
+    post({action:'link_details',k:key}).then(function(r){ if(r&&r.ok){ kind=r.kind==='trial'?'trial':'member'; prefill(r); } }).catch(function(){});
+  }
   $('w-name-edit').addEventListener('click',function(){ $('w-first').readOnly=false; $('w-last').readOnly=false; $('w-name-lock').classList.add('hidden'); $('w-first').focus(); });
 
   function age(){
@@ -223,9 +231,9 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     if(!d.agree||!d.esign) return err(ERR.missing_agree);
     var signer=minor?d.g_name:d.first+' '+d.last;
     if(nk(d.signature)!==nk(signer)) return err('Type '+(minor?'the parent or guardian’s':'your')+' full name exactly: '+signer);
-    btn.disabled=true;
+    btn.disabled=true; var label=btn.textContent; btn.textContent='Signing\u2026 (about 10 seconds)';
     post(d).then(function(r){
-      btn.disabled=false;
+      btn.disabled=false; btn.textContent=label;
       if(!r.ok) return err(ERR[r.error]||'The waiver did not go through. Try again, or ask a coach.');
       $('d-text').textContent='Thank you. The waiver for '+r.participant+' is signed'+(r.minor?' by '+d.g_name:'')+'.';
       $('d-note').textContent=r.emailed?'A signed copy was emailed to '+d.email+'. Not there in a few minutes? Check your spam or junk folder.':(d.email?'We couldn’t email your copy right now. Ask the front desk and they can resend it.':'Ask the front desk if you’d like a copy.');
@@ -243,7 +251,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
         }catch(x){ dl.classList.add('hidden'); }
       } else dl.classList.add('hidden');
       $('view-form').classList.add('hidden'); $('view-done').classList.remove('hidden'); window.scrollTo(0,0);
-    }).catch(function(){ btn.disabled=false; err('The waiver did not go through. Check your signal and try again.'); });
+    }).catch(function(){ btn.disabled=false; btn.textContent=label; err('The waiver did not go through. Check your signal and try again.'); });
   });
 
   // Same family: keep phone, email, emergency contact and guardian; clear the participant and signature.
