@@ -53,3 +53,13 @@ Members tab, column J `status`: Pending → Approved / Rejected. Forgot PIN: cle
 - **Staff (/staff):** 5 wrong coach/admin PINs lock staff login for 15 minutes, never longer (so a stranger can't keep you out). The admin gets an email, at most one an hour.
 - Wrong PINs are counted under a lock, so sending many requests at once gives no extra tries.
 - **Unlock:** in the Members sheet, menu **Next Level MMA → Unlock staff login** or **Unlock a member's phone** (keeps their PIN). /staff → Reset PIN also unlocks (the member makes a new PIN).
+
+## Members and memberships (v23, Phase 1)
+- **Run `setup` once after pasting v23.** It adds three Members columns (`dob`, `membership_status`, `primary`), fills date of birth from signed waivers, sets everyone's status and family type, creates the **Change log** tab and the nightly backup timer.
+- **Membership type** (column E) is automatic: **Family** when 2+ people share a phone (not cancelled/rejected), otherwise **Standard**. **primary** = the family's main adult.
+- **Membership status**: Active / Paused / Cancelled (column P, dropdown; /staff → Members for the admin). Paused and Cancelled can't check in.
+- **Family rule**: cancel the primary member and the next adult (18+) becomes primary; with no adult left, the admin gets an email.
+- **Sign-up** asks for date of birth. Under 18 needs a parent/guardian name; adding someone to an existing family needs an adult on that phone.
+- **/profile**: members log in with phone + PIN and see type, status, waiver, classes attended (with recent classes), and can fix their email and emergency contact.
+- **Change log** tab: who changed what and when (staff, members, automatic family changes).
+- **Backups**: every night at 2 AM, a copy of all tabs goes to **NLMMA Backups** next to the Members sheet (30 kept) plus copies of new waiver PDFs. Menu **Next Level MMA → Back up now** runs one immediately.

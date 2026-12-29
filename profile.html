@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>My profile | Next Level MMA</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0F0F0F">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{--bg:#0F0F0F;--surface:#171717;--line:#2A2A2A;--text:#F3F1EC;--muted:#B9B5AC;--dim:#A8A49C;--accent:#FF5A1F;--ink:#0F0F0F;--display:Anton,Impact,"Arial Narrow",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,sans-serif;line-height:1.5;display:flex;flex-direction:column}
+a{color:var(--text)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem 1.25rem;border-bottom:1px solid #262626}
+.logo{display:flex;align-items:center;gap:.625rem;text-decoration:none}
+.logo-mark{width:36px;height:36px;display:flex;align-items:center;justify-content:center;background:var(--accent);color:var(--ink);font-family:var(--display);font-size:1.125rem}
+.logo-word{font-family:var(--display);font-size:1.25rem;letter-spacing:.04em}
+.clock{font-size:.875rem;color:var(--dim);font-variant-numeric:tabular-nums}
+main{flex:1;display:flex;align-items:flex-start;justify-content:center;padding:2rem 1.25rem 3rem}
+.card{width:100%;max-width:440px;display:flex;flex-direction:column;gap:1.125rem}
+.eyebrow{margin:0;font-size:.75rem;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--accent)}
+h1{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(2.75rem,12vw,3.75rem);line-height:.95;text-transform:uppercase}
+.sub{margin:0;color:var(--muted)}
+.field{display:flex;flex-direction:column;gap:.375rem}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
+label{font-size:.875rem;font-weight:600}
+label small{font-weight:400;color:var(--dim)}
+input[type=text],input[type=tel],input[type=email],input[type=password],select{background:var(--surface);border:1px solid #3A3835;color:var(--text);padding:.875rem 1rem;font-size:1.0625rem;min-height:52px;font-family:inherit;width:100%;border-radius:0}
+input.big{font-size:1.5rem;letter-spacing:.04em;text-align:center;min-height:64px}
+.check{display:flex;align-items:center;gap:.625rem;font-size:.9375rem;color:var(--muted);min-height:44px}
+.check input{width:22px;height:22px;accent-color:var(--accent)}
+.btn{text-decoration:none;display:flex;align-items:center;justify-content:center;gap:.625rem;width:100%;min-height:64px;padding:1rem 1.5rem;background:var(--accent);color:var(--ink);border:none;font-family:var(--display);font-size:1.75rem;letter-spacing:.05em;text-transform:uppercase;cursor:pointer}
+.btn.secondary{background:transparent;color:var(--text);border:1.5px solid #4A4743;font-size:1.25rem;min-height:56px}
+.btn:disabled{opacity:.6;cursor:wait}
+.link-btn{background:none;border:none;color:var(--muted);font:inherit;font-size:.9375rem;text-decoration:underline;cursor:pointer;padding:.75rem 0;min-height:44px;align-self:center}
+.welcome{background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--accent);padding:1.25rem}
+.welcome strong{display:block;font-family:var(--display);font-weight:400;font-size:2rem;line-height:1.1;text-transform:uppercase}
+.welcome span{color:var(--dim);font-size:.875rem}
+.done{text-align:center;align-items:center}
+.done-icon{width:96px;height:96px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center}
+.done-icon.already{background:#3A3835}
+.done-icon.already svg{stroke:#F3F1EC}
+.done .time{font-family:var(--display);font-size:2.25rem;line-height:1;color:var(--accent)}
+.note{background:#1E1A12;border:1px solid #5A4A1E;color:#F4E3B5;padding:.875rem 1rem;font-size:.9375rem}
+.error{background:#2A1410;border:1px solid #7A2E15;color:#FFD2C2;padding:.875rem 1rem;font-size:.9375rem}
+.pick-list{display:flex;flex-direction:column;gap:.625rem}
+.pick{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:.5rem .875rem;background:var(--surface);border:1px solid var(--line);padding:.875rem 1rem}
+.pick.on{border-color:var(--accent);box-shadow:inset 4px 0 0 var(--accent)}
+.pick input[type=checkbox]{width:26px;height:26px;accent-color:var(--accent);margin:0}
+.pick .who{font-family:var(--display);font-size:1.5rem;line-height:1.1;text-transform:uppercase;cursor:pointer}
+.pick select{grid-column:2;min-height:44px;font-size:1rem;padding:.5rem .75rem}
+.phone-line{color:var(--dim);font-size:.875rem;margin:0}
+.pin{font-size:2rem;letter-spacing:.6em;text-align:center;min-height:64px;padding-left:1.6rem}
+.actions{display:flex;flex-direction:column;gap:.75rem}
+.hidden{display:none!important}
+.hp{position:absolute;left:-9999px}
+footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
+.member{background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--accent);padding:1.125rem;display:flex;flex-direction:column;gap:.75rem}
+.member.off{border-top-color:#4A4743}
+.member h2{margin:0;font-family:var(--display);font-weight:400;font-size:1.75rem;line-height:1.1;text-transform:uppercase}
+.tags{display:flex;flex-wrap:wrap;gap:.375rem}
+.tag{font-size:.75rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:.2rem .5rem;background:#262626;color:var(--muted)}
+.tag.good{background:#1F3B26;color:#7BD88F}.tag.warn{background:#3B3214;color:#F4D35E}.tag.bad{background:#3B1A14;color:#FF9C85}.tag.acc{background:#3A1E12;color:#FFB089}
+dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:.375rem 1rem;font-size:.9375rem}
+dt{color:var(--dim)}dd{margin:0}
+.big-num{font-family:var(--display);font-size:2.25rem;line-height:1;color:var(--accent)}
+details{font-size:.9375rem}summary{cursor:pointer;color:var(--muted);min-height:44px;display:flex;align-items:center}
+.recent{margin:.25rem 0 0;padding:0;list-style:none}.recent li{display:flex;justify-content:space-between;gap:1rem;padding:.375rem 0;border-bottom:1px solid #222;color:var(--muted)}
+.edit{display:flex;flex-direction:column;gap:.75rem;border-top:1px solid #262626;padding-top:.875rem}
+.mini{background:transparent;color:var(--text);border:1.5px solid #4A4743;font:inherit;font-weight:600;padding:.625rem 1rem;min-height:44px;cursor:pointer}
+.mini.go{background:var(--accent);color:var(--ink);border-color:var(--accent)}
+.ok{background:#12261A;border:1px solid #2E6B3F;color:#BFF0CB;padding:.75rem 1rem;font-size:.9375rem}
+</style>
+</head>
+<body>
+<header>
+  <a href="/" class="logo"><span class="logo-mark" aria-hidden="true">NL</span><span class="logo-word">NEXT LEVEL MMA</span></a>
+</header>
+
+<main>
+  <section class="card" id="view-login">
+    <p class="eyebrow">Members</p>
+    <h1>My profile</h1>
+    <p class="sub">See your membership, waiver and classes. Enter your phone number and 4-digit PIN.</p>
+    <form id="login-form" novalidate>
+      <div class="field"><label for="l-phone">Phone number</label>
+        <input class="big" type="tel" id="l-phone" autocomplete="tel" inputmode="tel" placeholder="(555) 555-5555" required></div>
+      <div class="field" style="margin-top:1rem"><label for="l-pin">PIN</label>
+        <input class="pin" type="password" id="l-pin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="••••" required></div>
+      <div class="error hidden" id="err-login" role="alert" style="margin-top:1rem"></div>
+      <button type="submit" class="btn" id="btn-login" style="margin-top:1rem">Open profile</button>
+    </form>
+    <a class="link-btn" href="/checkin">Check in instead</a>
+    <p class="sub" style="font-size:.875rem;text-align:center">Forgot your PIN? Ask a coach to reset it.</p>
+  </section>
+
+  <section class="card hidden" id="view-profile">
+    <p class="eyebrow">My profile</p>
+    <h1 id="p-title">Your family</h1>
+    <p class="phone-line" id="p-phone"></p>
+    <div id="p-list" class="actions"></div>
+    <a class="btn secondary" href="/register?add=1">+ Register a family member</a>
+    <button type="button" class="link-btn" id="btn-out">Log out</button>
+  </section>
+</main>
+
+<footer>Next Level MMA</footer>
+
+<script src="/cms-config.js"></script>
+<script>
+(function(){
+  var API=((window.NLMMA_CMS||{}).checkinUrl||'').trim();
+  if(!/^https:\/\/script\.google\.com\//.test(API)) API='';
+  var $=function(id){return document.getElementById(id)};
+  var phone='', pin='';
+  function digits(s){ s=String(s||'').replace(/\D/g,''); if(s.length===11&&s.charAt(0)==='1') s=s.slice(1); return s; }
+  function el(tag,cls,text){ var e=document.createElement(tag); if(cls) e.className=cls; if(text!==undefined) e.textContent=text; return e; }
+  function show(id,msg){ var e=$(id); e.textContent=msg||''; e.classList.toggle('hidden',!msg); }
+  function api(body){
+    return fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)})
+      .then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); });
+  }
+  function why(r){
+    if(r.error==='locked') return 'Too many wrong PINs. This number is locked for '+(r.minutes>=60?Math.round(r.minutes/60)+(Math.round(r.minutes/60)===1?' hour':' hours'):(r.minutes||15)+' minutes')+'. Ask a coach if you forgot your PIN.';
+    if(r.error==='bad_pin') return 'Wrong PIN. '+r.left+(r.left===1?' try':' tries')+' left before this number is locked.';
+    if(r.error==='no_pin') return 'This number has no PIN yet. Go to Check in first to create one.';
+    if(r.error==='bad_phone') return 'Enter a 10-digit phone number.';
+    if(r.error==='bad_email') return 'That email doesn\u2019t look right. Fix it or leave it empty.';
+    if(r.error==='missing_emergency') return 'Enter an emergency contact name and a 10-digit phone number.';
+    if(r.error==='busy') return 'Busy right now. Wait a moment and try again.';
+    if(r.error==='changed') return 'Your details changed meanwhile. Reloading.';
+    return 'Something went wrong. Check your signal and try again.';
+  }
+  var ST={Active:'good',Paused:'warn',Cancelled:'bad'};
+  function fmtDate(s){ var m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})$/); if(!m) return s||'\u2014';
+    return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(m[2])-1]+' '+Number(m[3])+', '+m[1]; }
+
+  function render(r){
+    $('p-phone').textContent='Phone '+r.phone;
+    $('p-title').textContent=r.members.length>1?'Your family':'Your profile';
+    var list=$('p-list'); list.innerHTML='';
+    r.members.forEach(function(m){
+      var c=el('article','member'+(m.status!=='Active'||m.approval!=='approved'?' off':''));
+      c.appendChild(el('h2','',m.name));
+      var t=el('div','tags');
+      t.appendChild(el('span','tag acc',m.type+' membership'));
+      t.appendChild(el('span','tag '+(ST[m.status]||''),m.status));
+      if(m.primary) t.appendChild(el('span','tag','Primary member'));
+      if(m.approval==='pending') t.appendChild(el('span','tag warn','Waiting for approval'));
+      if(m.minor) t.appendChild(el('span','tag','Under 18'));
+      c.appendChild(t);
+      var dl=el('dl');
+      function row(k,v){ dl.appendChild(el('dt','',k)); var d=el('dd'); if(typeof v==='string') d.textContent=v; else d.appendChild(v); dl.appendChild(d); }
+      row('Joined',fmtDate(m.joined));
+      if(m.dob) row('Date of birth',fmtDate(m.dob));
+      if(m.minor&&m.parent) row('Parent / guardian',m.parent);
+      if(m.waiver==='signed') row('Waiver',(m.waiver_note||'Signed').replace(/^signed/i,'Signed'));
+      else { var a=el('a','','Sign the waiver'); try{ var u=new URL(m.waiver_link); a.href=u.pathname+u.search; }catch(x){ a.href=m.waiver_link; } row('Waiver',a); }
+      row('Email',m.email||'\u2014');
+      row('Emergency',m.em_name?(m.em_name+(m.em_phone?', '+m.em_phone:'')):'\u2014');
+      c.appendChild(dl);
+      var cnt=el('div'); cnt.appendChild(el('span','big-num',String(m.attended))); cnt.appendChild(document.createTextNode(m.attended===1?' class attended':' classes attended')); c.appendChild(cnt);
+      if(m.recent.length){
+        var det=el('details'); det.appendChild(el('summary','','Show recent classes \u25be'));
+        var ul=el('ul','recent'); m.recent.forEach(function(x){ var li=el('li'); li.appendChild(el('span','',fmtDate(x.date))); li.appendChild(el('span','',x.cls)); ul.appendChild(li); });
+        det.appendChild(ul); c.appendChild(det);
+      }
+      var eb=el('button','mini','Edit email and emergency contact'); eb.type='button'; c.appendChild(eb);
+      var f=el('form','edit hidden'); f.noValidate=true;
+      f.innerHTML='<div class="field"><label>Email <small>(optional)</small></label><input type="email" autocomplete="email"></div>'+
+        '<div class="row2"><div class="field"><label>Emergency contact name</label><input type="text" autocomplete="off"></div>'+
+        '<div class="field"><label>Emergency contact phone</label><input type="tel" inputmode="tel" autocomplete="off"></div></div>'+
+        '<div class="error hidden" role="alert"></div><div class="row2"><button type="submit" class="mini go">Save</button><button type="button" class="mini">Cancel</button></div>';
+      var ins=f.querySelectorAll('input'), fe=f.querySelector('.error'), btns=f.querySelectorAll('button');
+      ins[0].value=m.email; ins[1].value=m.em_name; ins[2].value=m.em_phone;
+      eb.addEventListener('click',function(){ f.classList.remove('hidden'); eb.classList.add('hidden'); ins[0].focus(); });
+      btns[1].addEventListener('click',function(){ f.classList.add('hidden'); eb.classList.remove('hidden'); fe.classList.add('hidden'); });
+      f.addEventListener('submit',function(e){
+        e.preventDefault();
+        var d={action:'profile_update',phone:phone,pin:pin,key:m.key,email:ins[0].value.trim(),em_name:ins[1].value.trim(),em_phone:digits(ins[2].value)};
+        if(d.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)){ fe.textContent=why({error:'bad_email'}); fe.classList.remove('hidden'); return; }
+        if(!d.em_name||d.em_phone.length!==10){ fe.textContent=why({error:'missing_emergency'}); fe.classList.remove('hidden'); return; }
+        btns[0].disabled=true;
+        api(d).then(function(x){ btns[0].disabled=false;
+          if(!x.ok){ fe.textContent=why(x); fe.classList.remove('hidden'); if(x.error==='changed') load(); if(x.error==='locked') logout(); return; }
+          load('Saved.');
+        }).catch(function(){ btns[0].disabled=false; fe.textContent=why({}); fe.classList.remove('hidden'); });
+      });
+      c.appendChild(f);
+      list.appendChild(c);
+    });
+  }
+  function load(okMsg){
+    return api({action:'profile',phone:phone,pin:pin}).then(function(r){
+      if(!r.ok||!r.found){ logout(); show('err-login',r.ok?'No member is registered with this number.':why(r)); return; }
+      render(r);
+      if(okMsg){ var o=el('div','ok',okMsg); $('p-list').insertBefore(o,$('p-list').firstChild); setTimeout(function(){ o.remove(); },3000); }
+      $('view-login').classList.add('hidden'); $('view-profile').classList.remove('hidden');
+    });
+  }
+  function logout(){ pin=''; $('l-pin').value=''; $('view-profile').classList.add('hidden'); $('view-login').classList.remove('hidden'); $('p-list').innerHTML=''; }
+  $('btn-out').addEventListener('click',function(){ logout(); show('err-login',''); });
+  $('l-pin').addEventListener('input',function(){ var v=this.value.replace(/\D/g,'').slice(0,4); if(v!==this.value) this.value=v; });
+  try{ var saved=localStorage.getItem('nlmma_member'); if(saved){ var o=JSON.parse(saved); if(o&&o.phone) $('l-phone').value=o.phone; } }catch(x){}
+  $('login-form').addEventListener('submit',function(e){
+    e.preventDefault(); show('err-login','');
+    phone=digits($('l-phone').value); pin=$('l-pin').value;
+    if(phone.length!==10) return show('err-login',why({error:'bad_phone'}));
+    if(!/^\d{4}$/.test(pin)) return show('err-login','Enter your 4-digit PIN.');
+    if(!API) return show('err-login','Profiles are not connected right now. Please ask a coach.');
+    var b=$('btn-login'); b.disabled=true; b.textContent='Opening\u2026';
+    load().then(function(){ b.disabled=false; b.textContent='Open profile'; }).catch(function(){ b.disabled=false; b.textContent='Open profile'; show('err-login',why({})); });
+  });
+})();
+</script>
+</body>
+</html>

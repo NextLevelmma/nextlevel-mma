@@ -93,8 +93,9 @@ td{padding:.625rem .75rem;border-top:1px solid #262626;vertical-align:top}
 td small{color:var(--dim)}
 tr.dim td{opacity:.55}
 .tag{display:inline-block;font-size:.75rem;font-weight:700;padding:.15rem .5rem;text-transform:uppercase;letter-spacing:.04em}
-.tag.approved{background:#1F3B26;color:#7BD88F}.tag.pending{background:#3B3214;color:#F4D35E}.tag.rejected{background:#3B1A14;color:#FF9C85}.tag.paused{background:#2A2A2A;color:#B9B5AC}
+.tag.approved{background:#1F3B26;color:#7BD88F}.tag.pending{background:#3B3214;color:#F4D35E}.tag.rejected{background:#3B1A14;color:#FF9C85}.tag.paused{background:#2A2A2A;color:#B9B5AC}.tag.cancelled{background:#2A1A1A;color:#C98B80}.tag.fam{background:#3A1E12;color:#FFB089}.tag.std{background:#262626;color:#B9B5AC}
 .act{display:flex;flex-wrap:wrap;gap:.375rem}
+select.mini{background:#171717}
 .mini{background:transparent;border:1px solid #4A4743;color:var(--text);font:inherit;font-size:.8125rem;font-weight:600;padding:.35rem .65rem;cursor:pointer;min-height:32px;white-space:nowrap}
 .mini.go{background:var(--accent);border-color:var(--accent);color:var(--ink)}
 .mini:disabled{opacity:.5;cursor:wait}
@@ -420,14 +421,14 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
   }
 
   /* ----- members ----- */
-  function mState(m){ return !m.active?'paused':m.status; }
+  function mState(m){ return m.mstatus==='Cancelled'?'cancelled':(!m.active?'paused':m.status); }
   function renderMembers(){
-    var counts={pending:0,approved:0,rejected:0,paused:0,nowaiver:0};
+    var counts={pending:0,approved:0,rejected:0,paused:0,cancelled:0,nowaiver:0};
     D.members.forEach(function(m){ counts[mState(m)]++; if(noWaiver(m)) counts.nowaiver++; });
     var st=$('m-stats'); st.innerHTML='';
     [['approved','Active members'],['pending','Waiting approval'],['nowaiver','Waiver missing'],['paused','Paused']].forEach(function(x){
       var s=el('div','stat'); s.appendChild(el('b','',String(counts[x[0]]))); s.appendChild(el('span','',x[1])); st.appendChild(s); });
-    filters('m-filters','m',[['pending','Pending ('+counts.pending+')'],['approved','Approved'],['nowaiver','No waiver ('+counts.nowaiver+')'],['paused','Paused'],['rejected','Rejected'],['all','All']],renderMembers);
+    filters('m-filters','m',[['pending','Pending ('+counts.pending+')'],['approved','Approved'],['nowaiver','No waiver ('+counts.nowaiver+')'],['paused','Paused'],['cancelled','Cancelled'],['rejected','Rejected'],['all','All']],renderMembers);
     var head=$('m-head'); head.innerHTML='';
     var hr=el('tr'); ['Name','Program','Status','Waiver','Joined'].concat(admin()?['Contact','Emergency']:[]).concat(['Actions']).forEach(function(h){hr.appendChild(el('th','',h))}); head.appendChild(hr);
     var q=$('m-q').value.trim().toLowerCase(), body=$('m-body'); body.innerHTML='';
@@ -435,10 +436,12 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     rows.sort(function(a,b){return a.name.localeCompare(b.name)});
     if(!rows.length){ var tr=el('tr'), c=el('td','', 'No members here.'); c.colSpan=8; tr.appendChild(c); body.appendChild(tr); return; }
     rows.forEach(function(m){
-      var tr=el('tr',mState(m)==='paused'||m.status==='rejected'?'dim':'');
-      tr.appendChild(td(m.name,m.parent?'Parent: '+m.parent:''));
+      var tr=el('tr',mState(m)==='paused'||mState(m)==='cancelled'||m.status==='rejected'?'dim':'');
+      var sub=[]; if(admin()&&m.age!==null&&m.age!==undefined) sub.push('Age '+m.age); if(m.parent) sub.push('Parent: '+m.parent);
+      tr.appendChild(td(m.name,sub.join(' \u00b7 ')));
       tr.appendChild(td(m.program||'—'));
-      var sc=el('td'); sc.appendChild(el('span','tag '+mState(m),mState(m))); if(m.from_trial) sc.appendChild(el('span','tag trial','from trial')); tr.appendChild(sc);
+      var sc=el('td'); sc.appendChild(el('span','tag '+mState(m),mState(m))); if(m.from_trial) sc.appendChild(el('span','tag trial','from trial'));
+      if(m.type) sc.appendChild(el('span','tag '+(m.type==='Family'?'fam':'std'),m.type)); if(m.primary) sc.appendChild(el('span','tag std','primary')); tr.appendChild(sc);
       tr.appendChild(waiverCell(m.waiver==='signed',m.waiver_note,{kind:'member',row:m.row,name:m.name,email:admin()?(m.email||''):undefined,phone:admin()?m.phone:''},m.waiver_link,m.name));
       tr.appendChild(td(m.joined));
       if(admin()){ tr.appendChild(td(m.phone,m.email||'')); tr.appendChild(td(m.emergency||'\u2014')); }
@@ -449,7 +452,17 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       if(m.status==='pending'||(admin()&&m.status!=='approved')) b('Approve','go',function(x){ setStatus('Approved',x,m.name+' approved'); });
       if(m.status==='pending') b('Reject','',function(x){ if(!confirm('Reject '+m.name+'? They will not be able to check in.')) return; setStatus('Rejected',x,m.name+' rejected'); });
       if(admin()){
-        if(m.status==='approved') b(m.active?'Pause':'Resume','',function(x){ act({op:'member_active',row:m.row,key:m.key,active:!m.active},x,m.name+(m.active?' paused':' active again')).then(function(ok){ if(ok){ m.active=!m.active; renderAll(); } }); });
+        if(m.status==='approved'){
+          var sel=el('select','mini'); sel.setAttribute('aria-label','Membership status for '+m.name);
+          (D.mstatuses||['Active','Paused','Cancelled']).forEach(function(v){ var o=el('option','',v); o.value=v; if(v===(m.mstatus||'Active')) o.selected=true; sel.appendChild(o); });
+          sel.addEventListener('change',function(){
+            var v=sel.value, was=m.mstatus||'Active';
+            if(v==='Cancelled'&&!confirm('Cancel the membership for '+m.name+'? They will not be able to check in.'+(m.primary?' The next adult on this phone becomes the primary member.':''))){ sel.value=was; return; }
+            sel.disabled=true;
+            act({op:'member_mstatus',row:m.row,key:m.key,name:m.name,value:v},null,m.name+': '+v).then(function(ok){ sel.disabled=false; if(ok){ load(false); } else sel.value=was; });
+          });
+          box.appendChild(sel);
+        }
         if(m.has_pin) b('Reset PIN','',function(x){ if(!confirm('Reset the PIN for phone '+m.phone+'? Everyone on this number creates a new PIN at their next check-in.')) return; act({op:'reset_pin',key:m.key},x,'PIN reset for '+m.phone).then(function(ok){ if(ok){ D.members.forEach(function(o){ if(o.key===m.key) o.has_pin=false; }); renderAll(); } }); });
       }
       if(!box.children.length) box.appendChild(el('small','','\u2014'));

@@ -30,7 +30,7 @@ h1{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(2.75rem,1
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
 label{font-size:.875rem;font-weight:600}
 label small{font-weight:400;color:var(--dim)}
-input[type=text],input[type=tel],input[type=email],input[type=password],select{background:var(--surface);border:1px solid #3A3835;color:var(--text);padding:.875rem 1rem;font-size:1.0625rem;min-height:52px;font-family:inherit;width:100%;border-radius:0}
+input[type=text],input[type=tel],input[type=email],input[type=password],input[type=date],select{background:var(--surface);border:1px solid #3A3835;color:var(--text);padding:.875rem 1rem;font-size:1.0625rem;min-height:52px;font-family:inherit;width:100%;border-radius:0}
 input.big{font-size:1.5rem;letter-spacing:.04em;text-align:center;min-height:64px}
 .check{display:flex;align-items:center;gap:.625rem;font-size:.9375rem;color:var(--muted);min-height:44px}
 .check input{width:22px;height:22px;accent-color:var(--accent)}
@@ -80,9 +80,10 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
           <div class="field"><label for="r-first">First name</label><input type="text" id="r-first" autocomplete="given-name" required></div>
           <div class="field"><label for="r-last">Last name</label><input type="text" id="r-last" autocomplete="family-name" required></div>
         </div>
+        <div class="field"><label for="r-dob">Date of birth</label><input type="date" id="r-dob" required></div>
         <div class="field"><label for="r-phone">Phone <small>(a family can share one number)</small></label><input type="tel" id="r-phone" autocomplete="tel" inputmode="tel" placeholder="(555) 555-5555" required></div>
         <div class="field"><label for="r-email">Email <small>(preferred, optional)</small></label><input type="email" id="r-email" autocomplete="email"></div>
-        <div class="field"><label for="r-parent">Parent / guardian name <small>(under 18 only)</small></label><input type="text" id="r-parent"></div>
+        <div class="field"><label for="r-parent">Parent / guardian name <small id="r-parent-note">(under 18 only)</small></label><input type="text" id="r-parent"></div>
         <div class="row2">
           <div class="field"><label for="r-emname">Emergency contact name</label><input type="text" id="r-emname" autocomplete="off" placeholder="Jane Doe" required></div>
           <div class="field"><label for="r-emphone">Emergency contact phone</label><input type="tel" id="r-emphone" inputmode="tel" autocomplete="off" placeholder="(555) 555-5555" required></div>
@@ -166,15 +167,25 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     missing_name:'Enter first and last name.', bad_email:'That email doesn\u2019t look right. Fix it or leave it empty.',
     missing_emergency:'Enter an emergency contact name and a 10-digit phone number.', missing_waiver:'Please tick the agreement box.',
     family_full:'This phone number already has 10 people. Please see a coach.',
+    bad_dob:'Enter a valid date of birth.',
+    missing_parent:'Under 18: enter the parent or guardian\u2019s name.',
+    needs_adult:'An adult (18 or older) must be registered on this phone number before family members can be added. The parent or guardian registers first.',
     set_pin_first:'This phone number is already a member. Go to Check in first to create your PIN, then come back to add family members.',
     busy:'Lots of sign-ups right now. Wait a minute and try again.'
   };
+  function ageFrom(v){ var m=String(v||'').match(/^(\d{4})-(\d{2})-(\d{2})$/); if(!m) return null;
+    var t=new Date(), a=t.getFullYear()-Number(m[1]); if(t.getMonth()+1<Number(m[2])||(t.getMonth()+1===Number(m[2])&&t.getDate()<Number(m[3]))) a--; return a; }
+  (function(){ var t=new Date(); $('r-dob').max=t.getFullYear()+'-'+('0'+(t.getMonth()+1)).slice(-2)+'-'+('0'+t.getDate()).slice(-2);
+    function upd(){ var a=ageFrom($('r-dob').value), minor=a!==null&&a<18; $('r-parent-note').textContent=minor?'(required: under 18)':'(under 18 only)'; $('r-parent').required=minor; }
+    $('r-dob').addEventListener('change',upd); $('r-dob').addEventListener('input',upd); })();
   $('reg-form').addEventListener('submit',function(e){
     e.preventDefault();
     var btn=$('btn-reg'); if(btn.disabled||$('r-hp').value) return; err();
     var d={action:'register',phone:digits($('r-phone').value),pin:$('r-pin').value,first:$('r-first').value.trim(),last:$('r-last').value.trim(),
-           email:$('r-email').value.trim(),program:PROGRAM,parent:$('r-parent').value.trim(),em_name:$('r-emname').value.trim(),em_phone:digits($('r-emphone').value),emergency:($('r-emname').value.trim()+', '+$('r-emphone').value.trim()).replace(/^, |, $/,''),waiver:$('r-waiver').checked};
+           email:$('r-email').value.trim(),dob:$('r-dob').value,program:PROGRAM,parent:$('r-parent').value.trim(),em_name:$('r-emname').value.trim(),em_phone:digits($('r-emphone').value),emergency:($('r-emname').value.trim()+', '+$('r-emphone').value.trim()).replace(/^, |, $/,''),waiver:$('r-waiver').checked};
     if(!d.first||!d.last) return err(ERR.missing_name);
+    var ag=ageFrom(d.dob); if(ag===null||ag<2||ag>110) return err(ERR.bad_dob);
+    if(ag<18&&!d.parent) return err(ERR.missing_parent);
     if(d.phone.length!==10) return err(ERR.bad_phone);
     if(d.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) return err(ERR.bad_email);
     if(!d.em_name||d.em_phone.length!==10) return err(ERR.missing_emergency);
@@ -205,7 +216,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
 
   // Another family member: keep phone + PIN, clear the person.
   $('btn-more').addEventListener('click',function(){
-    ['r-first','r-parent'].forEach(function(i){$(i).value=''});
+    ['r-first','r-parent','r-dob'].forEach(function(i){$(i).value=''});
     $('r-waiver').checked=false; familyMode(true);
     $('view-done').classList.add('hidden'); $('view-form').classList.remove('hidden'); window.scrollTo(0,0); $('r-first').focus();
   });

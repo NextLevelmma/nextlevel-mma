@@ -1,5 +1,5 @@
 /**
- * Next Level MMA — registration, check-in, early check-in, trials, staff dashboard + website editor backend (Google Apps Script)  v22
+ * Next Level MMA — registration, check-in, early check-in, trials, staff dashboard + website editor backend (Google Apps Script)  v23
  * Lives in: NLMMA Members sheet > Extensions > Apps Script > Code.gs   (source of truth: GitHub apps-script/Code.gs)
  * To update: paste this file, Save, then Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy
  *            (keeps the same /exec URL).
@@ -48,6 +48,21 @@
  *   door check-in and early check-in are blocked for anyone without a signed waiver.
  *   A paper waiver counts too: type "Signed (paper) <date>" in that member's waiver cell.
  *   The waiver text lives in WAIVER_SECTIONS below. If you change it, also change WAIVER_VERSION.
+ * v23 (Phase 1: members and memberships). Run setup once after pasting.
+ *   Members get three new columns: dob | membership_status | primary.
+ *   - membership (column E) is now filled automatically: Family when 2+ people share the phone (not cancelled/rejected),
+ *     otherwise Standard. primary = the family's main adult (18+).
+ *   - membership_status: Active / Paused / Cancelled (dropdown). Paused and Cancelled can't check in; the old active
+ *     column (H) follows it. Admin changes it in /staff -> Members.
+ *   - Sign-up asks for date of birth. Under 18 needs a parent/guardian name. Adding someone to an existing family needs an
+ *     adult (18+) in that family. setup fills dob for existing members from their signed waivers.
+ *   - When the primary member is cancelled, the next adult becomes primary. No adult left = the admin gets an email.
+ *   - Members see their family's profile at nextlevel-mma.com/profile (phone + PIN): type, status, waiver, attendance
+ *     count and recent classes, and can fix their email and emergency contact.
+ *   - Change log tab: every staff change (approve, status, PIN reset, attendance, schedule, website, trials), member
+ *     profile edits and automatic family changes, with who and when.
+ *   - Nightly backup (2 AM): a copy of every tab in "NLMMA Backups" next to this sheet (30 kept) + a copy of each waiver PDF.
+ *     Menu Next Level MMA > Back up now runs one right away.
  * v22: PIN lockout hardened. Wrong-PIN counting is done under a lock, so many requests sent at once can't slip past
  *   the 5-try limit. 3 lockouts within 6 hours = a 6-hour lock, and the admin gets an email. Staff (coach/admin) PINs
  *   still lock for 15 minutes, never longer, and the admin gets an email (at most one an hour). The Members sheet has a
@@ -83,12 +98,17 @@
 var MEMBERS = 'Members';
 var ATTENDANCE = 'Attendance';
 var MEMBER_HEADERS = ['phone', 'first_name', 'last_name', 'program', 'membership', 'parent_name', 'joined', 'active', 'notes',
-                      'status', 'pin_hash', 'email', 'emergency_contact', 'waiver'];
+                      'status', 'pin_hash', 'email', 'emergency_contact', 'waiver', 'dob', 'membership_status', 'primary'];
 var COL = {}; MEMBER_HEADERS.forEach(function (h, i) { COL[h] = i + 1; }); // 1-based column numbers
 var ATT_HEADERS = ['timestamp', 'date', 'time', 'phone', 'name', 'class', 'method', 'new_member', 'class_start'];
 var ATT_ADD_DAYS = 14; // coaches can add attendance for classes up to this many days back
 var PROGRAM = 'MMA';  // the only program for now
 var STATUSES = ['Pending', 'Approved', 'Rejected'];
+var MSTATUSES = ['Active', 'Paused', 'Cancelled'];           // v23 membership status
+var CHANGELOG = 'Change log';
+var CHANGELOG_HEADERS = ['timestamp', 'who', 'action', 'member', 'details'];
+var BACKUP_FOLDER_NAME = 'NLMMA Backups';
+var BACKUP_KEEP = 30;                                        // nightly copies kept
 var MAX_LOOKUPS_PER_MINUTE = 40;  // slows down anyone trying to guess phone numbers
 var MAX_REGISTERS_PER_HOUR = 30;  // slows down spam registrations
 var MAX_BAD_PINS = 5;             // wrong PINs before the phone is locked
@@ -151,6 +171,8 @@ function doPost(e) {
     if (req.action === 'lookup') return json(lookup(req));
     if (req.action === 'setpin') return json(setPin(req));
     if (req.action === 'checkin') return json(checkin(req));
+    if (req.action === 'profile') return json(profile(req));
+    if (req.action === 'profile_update') return json(profileUpdate(req));
     if (req.action === 'register') return json(register(req));
     if (req.action === 'rsvp') return json(rsvp(req));
     if (req.action === 'coach') return json(coach(req));
@@ -181,7 +203,7 @@ function memo(key, fn) {
 }
 
 function doGet() {
-  return json({ ok: true, service: 'Next Level MMA check-in', version: 22 });
+  return json({ ok: true, service: 'Next Level MMA check-in', version: 23 });
 }
 
 /* ---------- actions ---------- */
@@ -375,6 +397,14 @@ function register(req) {
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: 'bad_email' }; // email is optional (preferred)
   if (!emergency) return { ok: false, error: 'missing_emergency' };
   if (req.waiver !== true) return { ok: false, error: 'missing_waiver' };
+  // v23: date of birth (pages from before v23 don't send one). Under 18 needs a parent/guardian name.
+  var dob = '';
+  if (req.dob !== undefined) {
+    dob = dobText(req.dob);
+    var age = dob ? ageOf(dob) : null;
+    if (age === null || age < 2 || age > 110) return { ok: false, error: 'bad_dob' };
+    if (age < 18 && !clean(req.parent, 60)) return { ok: false, error: 'missing_parent' };
+  }
 
   var lock = LockService.getScriptLock();
   lock.waitLock(10000);
@@ -408,11 +438,16 @@ function register(req) {
       return { ok: false, error: 'already_registered', status: statusOf(same) };
     }
     if (family.length >= MAX_FAMILY) return { ok: false, error: 'family_full' };
+    // v23: only a family with an adult (18+) in it can add people (the guardian adds the children).
+    if (family.length && !family.some(function (m) { return statusOf(m) !== 'rejected' && mstatusOf(m) !== 'Cancelled' && isAdult(m); })) {
+      return { ok: false, error: 'needs_adult' };
+    }
 
     var today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
     newRow = [
       "'" + phone, first, last, clean(req.program, 60) || PROGRAM, '', clean(req.parent, 60), today, true, 'Registered online',
-      'Pending', hash, email, emergency, 'Accepted ' + Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd h:mm a')
+      'Pending', hash, email, emergency, 'Accepted ' + Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd h:mm a'),
+      dob ? "'" + dob : '', 'Active', ''
     ];
     var fromTrial = false;
     try { fromTrial = markTrialJoined(phone, email); } catch (e) {}
@@ -421,6 +456,7 @@ function register(req) {
     try { signed = waiverOnFile(phone, key, email); } catch (e) {}
     newRow[COL.waiver - 1] = signed || 'Not signed yet';
     sheet(MEMBERS, MEMBER_HEADERS).appendRow(newRow);
+    syncFamily(phone, 'system'); // v23: Standard / Family + primary adult
   } finally {
     lock.releaseLock();
   }
@@ -1176,8 +1212,12 @@ function staff(req) {
               status: statusOf(o), active: isActive(o), joined: fmt(o.joined, 'yyyy-MM-dd'),
               from_trial: String(o.notes || '').indexOf('from trial') > -1,
               waiver: waiverOk(o, true) ? 'signed' : '', waiver_note: /^signed/i.test(String(o.waiver || '')) ? String(o.waiver) : '',
-              minor: !!String(o.parent_name || '').trim() };
+              minor: !!String(o.parent_name || '').trim(),
+              mstatus: mstatusOf(o), type: String(o.membership || ''), primary: isTrue(o.primary) };
+    var oAge = ageOf(o.dob);
+    if (oAge !== null) m.minor = oAge < 18;
     if (admin) {
+      m.dob = dobText(o.dob); m.age = oAge;
       m.phone = prettyPhone(normPhone(o.phone)); m.key = normPhone(o.phone);
       m.email = String(o.email || ''); m.emergency = String(o.emergency_contact || '');
       m.has_pin = !!String(o.pin_hash || '').trim(); m.notes = String(o.notes || '');
@@ -1218,7 +1258,7 @@ function staff(req) {
   var out = { ok: true, role: auth.role, roster: todayRoster(), members: members, attendance: attendance,
               trials: trials, trial_statuses: TRIAL_STATUSES, site_url: siteUrl(), waiver_required: waiverRequired(),
               trial_classes: upcomingClasses(), trials_today: trialsOn(Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd')),
-              attendance_classes: attendanceClasses(), att_add_days: ATT_ADD_DAYS };
+              attendance_classes: attendanceClasses(), att_add_days: ATT_ADD_DAYS, mstatuses: MSTATUSES };
   if (auth.role === 'admin') {
     var wfid = PropertiesService.getScriptProperties().getProperty('WAIVER_FOLDER_ID');
     out.waiver_folder_url = wfid ? 'https://drive.google.com/drive/folders/' + wfid : '';
@@ -1263,6 +1303,7 @@ function staffAction(req) {
       if (req.status !== undefined) {
         if (TRIAL_STATUSES.indexOf(String(req.status)) < 0) return { ok: false, error: 'bad_value' };
         tsh.getRange(row, 8).setValue(String(req.status));
+        if (String(cur[7]) !== String(req.status)) logChange(auth.role, 'trial_status', String(cur[2]), String(cur[7] || 'New') + ' -> ' + req.status);
       }
       if (req.notes !== undefined) tsh.getRange(row, 9).setValue(clean(req.notes, 500));
       if (req.class_id !== undefined) {
@@ -1366,9 +1407,16 @@ function staffAction(req) {
       if (STATUSES.indexOf(String(req.status)) < 0) return { ok: false, error: 'bad_value' };
       if (!admin && (statusOf(mo) !== 'pending' || req.status === 'Pending')) return { ok: false, error: 'admin_only' };
       msh.getRange(mrow, COL.status).setValue(String(req.status));
+      if (statusOf(mo) !== String(req.status).toLowerCase()) logChange(auth.role, 'approval', fullName(mo), (String(mo.status || '') || 'Approved') + ' -> ' + req.status);
+      mo._row = mrow;
+      syncFamily(normPhone(mo.phone), auth.role); // a rejected person leaves the family count
       return { ok: true };
     }
-    if (op === 'attendance_add') return addAttendance(req, auth.role);
+    if (op === 'attendance_add') {
+      var ares = addAttendance(req, auth.role);
+      if (ares.ok && ares.added.length) logChange(auth.role, 'attendance_add', ares.added.join(', '), ares.label || '');
+      return ares;
+    }
     if (op === 'attendance_remove') {
       var xsh = sheet(ATTENDANCE, ATT_HEADERS), xrow = Number(req.row);
       if (!(xrow >= 2 && xrow <= xsh.getLastRow())) return { ok: false, error: 'changed' };
@@ -1378,6 +1426,7 @@ function staffAction(req) {
       // Coaches can undo only what was added by hand; the admin can remove any check-in.
       if (!admin && !/^added by/i.test(String(xv[6]))) return { ok: false, error: 'admin_only' };
       xsh.deleteRow(xrow);
+      logChange(auth.role, 'attendance_remove', String(xv[4]), String(req.date || '') + ' ' + String(xv[5] || ''));
       return { ok: true };
     }
     if (!admin) return { ok: false, error: 'admin_only' };
@@ -1395,6 +1444,7 @@ function staffAction(req) {
       esh.getRange(erow, 1, 1, 5).setNumberFormat('@');
       esh.getRange(erow, 1, 1, 5).setValues([[e.day, e.start, e.end, e.cls, e.coach]]);
       if (op === 'schedule_add') esh.getRange(erow, 6).setValue(req.active === false ? 'FALSE' : 'TRUE');
+      logChange(auth.role, op, '', e.day + ' ' + e.start + (e.end ? '-' + e.end : '') + ' ' + e.cls + (e.coach ? ' (' + e.coach + ')' : ''));
       return { ok: true, row: erow, day: e.day, start: e.start, end: e.end, cls: e.cls, coach: e.coach };
     }
     if (op === 'schedule_delete') {
@@ -1404,6 +1454,7 @@ function staffAction(req) {
       var dtz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
       if (String(dv[3]) !== String(req.cls || '') || timeText(dv[1], dtz) !== String(req.start || '')) return { ok: false, error: 'changed' };
       dsh.deleteRow(drow);
+      logChange(auth.role, 'schedule_delete', '', String(dv[0]) + ' ' + String(req.start || '') + ' ' + String(dv[3]));
       return { ok: true };
     }
 
@@ -1412,8 +1463,21 @@ function staffAction(req) {
       var arow = Number(req.row);
       if (!(arow >= 2 && arow <= ash.getLastRow())) return { ok: false, error: 'changed' };
       if (normPhone(ash.getRange(arow, COL.phone).getValue()) !== String(req.key || '')) return { ok: false, error: 'changed' };
-      ash.getRange(arow, COL.active).setValue(req.active ? true : false);
+      var av = ash.getRange(arow, 1, 1, MEMBER_HEADERS.length).getValues()[0], ao = { _row: arow };
+      MEMBER_HEADERS.forEach(function (h, j) { ao[h] = av[j]; });
+      setMembershipStatus(ao, req.active ? 'Active' : 'Paused', auth.role);
       return { ok: true };
+    }
+    if (op === 'member_mstatus') {
+      // v23: Active / Paused / Cancelled. Cancelling the primary member hands the family to the next adult.
+      var gsh = sheet(MEMBERS, MEMBER_HEADERS), grow = Number(req.row);
+      if (!(grow >= 2 && grow <= gsh.getLastRow())) return { ok: false, error: 'changed' };
+      var gv = gsh.getRange(grow, 1, 1, MEMBER_HEADERS.length).getValues()[0], go = { _row: grow };
+      MEMBER_HEADERS.forEach(function (h, j) { go[h] = gv[j]; });
+      if (fullName(go) !== String(req.name || '') || normPhone(go.phone) !== String(req.key || '')) return { ok: false, error: 'changed' };
+      if (MSTATUSES.indexOf(String(req.value)) < 0) return { ok: false, error: 'bad_value' };
+      var fam2 = setMembershipStatus(go, String(req.value), auth.role) || {};
+      return { ok: true, type: fam2.type || '', primary: fam2.primary || '' };
     }
     if (op === 'content_add') {
       var ash2 = contentSheet();
@@ -1432,6 +1496,7 @@ function staffAction(req) {
         rows.push([f.key, v, clean(f.notes, 300)]);
       });
       ash2.getRange(ash2.getLastRow() + 1, 1, rows.length, 3).setValues(rows);
+      logChange(auth.role, 'website_add', '', fields.map(function (f) { return f.key; }).join(', '));
       return { ok: true, added: fields.length, content: readContent() };
     }
     if (op === 'content') {
@@ -1449,6 +1514,7 @@ function staffAction(req) {
         if (/^[=+\-@]/.test(v)) v = "'" + v; // stored as text, never as a formula
         csh.getRange(Number(ch.row), 2).setValue(v);
       });
+      if (changes.length) logChange(auth.role, 'website_edit', '', changes.map(function (ch) { return ch.key; }).join(', '));
       return { ok: true, saved: changes.length };
     }
     if (op === 'reset_pin') {
@@ -1457,6 +1523,7 @@ function staffAction(req) {
       if (key.length !== 10 || !fam.length) return { ok: false, error: 'changed' };
       writeHash(fam, '');
       clearPinLock(key);
+      logChange(auth.role, 'reset_pin', fam.map(fullName).join(', '), prettyPhone(key));
       return { ok: true, count: fam.length };
     }
     if (op === 'schedule_active') {
@@ -1465,6 +1532,7 @@ function staffAction(req) {
       if (!(srow >= 2 && srow <= ssh.getLastRow())) return { ok: false, error: 'changed' };
       if (String(ssh.getRange(srow, 4).getValue()) !== String(req.cls || '')) return { ok: false, error: 'changed' };
       ssh.getRange(srow, 6).setValue(req.active ? 'TRUE' : 'FALSE');
+      logChange(auth.role, 'schedule_active', '', String(req.cls || '') + (req.active ? ' on' : ' off'));
       return { ok: true };
     }
     return { ok: false, error: 'unknown_action' };
@@ -1836,7 +1904,57 @@ function onOpen() {
   SpreadsheetApp.getUi().createMenu('Next Level MMA')
     .addItem('Unlock staff login', 'menuUnlockStaff')
     .addItem('Unlock a member\'s phone', 'menuUnlockPhone')
+    .addSeparator()
+    .addItem('Back up now', 'menuBackupNow')
     .addToUi();
+}
+
+function menuBackupNow() {
+  var r = nightlyBackup();
+  SpreadsheetApp.getUi().alert('Backup saved: ' + r.name + (r.pdfs ? ' (+' + r.pdfs + ' waiver PDFs)' : '') + '\nFolder: ' + r.folder);
+}
+
+/* ---------- v23: backups ---------- */
+
+function backupFolder() {
+  var props = PropertiesService.getScriptProperties(), id = props.getProperty('BACKUP_FOLDER_ID');
+  if (id) { try { var f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (e) {} }
+  var ssFile = DriveApp.getFileById(SpreadsheetApp.getActiveSpreadsheet().getId());
+  var parents = ssFile.getParents(), parent = parents.hasNext() ? parents.next() : DriveApp.getRootFolder();
+  var found = parent.getFoldersByName(BACKUP_FOLDER_NAME);
+  var folder = found.hasNext() ? found.next() : parent.createFolder(BACKUP_FOLDER_NAME);
+  props.setProperty('BACKUP_FOLDER_ID', folder.getId());
+  return folder;
+}
+
+/**
+ * Copies every tab into a new spreadsheet "NLMMA Members backup yyyy-MM-dd HHmm" in NLMMA Backups (no script copied),
+ * keeps the newest BACKUP_KEEP, and copies any waiver PDF not backed up yet into NLMMA Backups/Waivers.
+ */
+function nightlyBackup() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), tz = ss.getSpreadsheetTimeZone();
+  var folder = backupFolder();
+  var name = 'NLMMA Members backup ' + Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HHmm');
+  var bk = SpreadsheetApp.create(name);
+  var first = bk.getSheets()[0];
+  ss.getSheets().forEach(function (s) { s.copyTo(bk).setName(s.getName()); });
+  bk.deleteSheet(first);
+  DriveApp.getFileById(bk.getId()).moveTo(folder);
+
+  var copies = [], it = folder.getFiles();
+  while (it.hasNext()) { var f = it.next(); if (f.getName().indexOf('NLMMA Members backup ') === 0 && !f.isTrashed()) copies.push(f); }
+  copies.sort(function (a, b) { return b.getDateCreated() - a.getDateCreated(); });
+  copies.slice(BACKUP_KEEP).forEach(function (f) { f.setTrashed(true); });
+
+  var pdfs = 0;
+  try {
+    var sub = folder.getFoldersByName('Waivers'), wb = sub.hasNext() ? sub.next() : folder.createFolder('Waivers');
+    var have = {}, bi = wb.getFiles();
+    while (bi.hasNext()) have[bi.next().getName()] = true;
+    var wi = waiverFolder().getFiles();
+    while (wi.hasNext()) { var w = wi.next(); if (!have[w.getName()]) { w.makeCopy(w.getName(), wb); pdfs++; } }
+  } catch (e) { /* the sheet copy matters most */ }
+  return { name: name, pdfs: pdfs, folder: folder.getName() };
 }
 
 function menuUnlockStaff() {
@@ -1939,7 +2057,183 @@ function shortOrFull(m, family) {
   return family.some(function (x) { return x !== m && display(x) === s; }) ? fullName(m) : s;
 }
 
-function isActive(m) { return String(m.active).toUpperCase() !== 'FALSE'; }
+/** v23: Active / Paused / Cancelled. Cancelled in column P wins; Paused in P or active (H) = FALSE means Paused. */
+function mstatusOf(m) {
+  var s = String(m.membership_status || '').trim().toLowerCase();
+  if (s.indexOf('cancel') === 0) return 'Cancelled';
+  if (s.indexOf('pause') === 0 || String(m.active).toUpperCase() === 'FALSE') return 'Paused';
+  return 'Active';
+}
+
+function isActive(m) { return mstatusOf(m) === 'Active'; }
+
+function isTrue(v) { return v === true || String(v).trim().toUpperCase() === 'TRUE'; }
+
+/** 'yyyy-MM-dd' from a date cell or text, or '' if there isn't a valid one. */
+function dobText(v) {
+  if (v instanceof Date && !isNaN(v)) return Utilities.formatDate(v, SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone(), 'yyyy-MM-dd');
+  var m = String(v || '').trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (!m) return '';
+  var mo = Number(m[2]), d = Number(m[3]);
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return '';
+  return m[1] + '-' + (mo < 10 ? '0' : '') + mo + '-' + (d < 10 ? '0' : '') + d;
+}
+
+/** Age in whole years today, or null when the date of birth is unknown. */
+function ageOf(v) {
+  var t = dobText(v);
+  if (!t) return null;
+  var p = t.split('-').map(Number);
+  var now = Utilities.formatDate(new Date(), SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone(), 'yyyy-MM-dd').split('-').map(Number);
+  return now[0] - p[0] - ((now[1] < p[1] || (now[1] === p[1] && now[2] < p[2])) ? 1 : 0);
+}
+
+/** 18+ by date of birth; with no date of birth, someone registered without a parent/guardian counts as an adult. */
+function isAdult(m) {
+  var a = ageOf(m.dob);
+  return a === null ? !String(m.parent_name || '').trim() : a >= 18;
+}
+
+/* ---------- v23: families, membership status, change log ---------- */
+
+/**
+ * Sets membership type (Standard / Family) and the primary adult for everyone on this phone.
+ * Family = 2+ people who are not cancelled or rejected. The primary stays the same while they are in; when they leave,
+ * the next adult (by sign-up order) takes over. No adult left = the admin gets an email to decide.
+ * Call with the script lock held.
+ */
+function syncFamily(phone, who) {
+  var fam = findMembers(phone);
+  if (!fam.length) return null;
+  var sh = sheet(MEMBERS, MEMBER_HEADERS);
+  var live = fam.filter(function (m) { return statusOf(m) !== 'rejected' && mstatusOf(m) !== 'Cancelled'; });
+  var type = live.length >= 2 ? 'Family' : 'Standard';
+  var prev = fam.filter(function (m) { return isTrue(m.primary); })[0] || null;
+  var next = (prev && live.indexOf(prev) > -1 && isAdult(prev)) ? prev : (live.filter(isAdult)[0] || null);
+  fam.forEach(function (m) {
+    var wantType = live.indexOf(m) > -1 ? type : String(m.membership || '');
+    if (String(m.membership || '') !== wantType) sh.getRange(m._row, COL.membership).setValue(wantType);
+    var wantP = m === next;
+    if (isTrue(m.primary) !== wantP) sh.getRange(m._row, COL.primary).setValue(wantP ? 'TRUE' : '');
+  });
+  if (prev && next !== prev) {
+    logChange(who || 'system', next ? 'primary_changed' : 'no_adult_left', next ? fullName(next) : fullName(prev),
+              next ? 'Primary member was ' + fullName(prev) : 'Primary member ' + fullName(prev) + ' left and no adult is left on ' + prettyPhone(phone));
+    notifyFamilyChange(phone, prev, next, live);
+  }
+  return { type: type, primary: next ? fullName(next) : '' };
+}
+
+function notifyFamilyChange(phone, prev, next, live) {
+  try {
+    var to = PropertiesService.getScriptProperties().getProperty('ADMIN_EMAIL') || Session.getEffectiveUser().getEmail();
+    if (!to) return;
+    var names = live.map(fullName).join(', ') || 'nobody';
+    MailApp.sendEmail({
+      to: to, name: 'Next Level MMA',
+      subject: next ? 'Family primary changed: ' + fullName(next) : 'Family needs an adult: ' + prettyPhone(phone),
+      body: (next
+        ? fullName(prev) + ' is no longer the primary member on ' + prettyPhone(phone) + '. ' + fullName(next) + ' is now the primary member.'
+        : fullName(prev) + ' was the primary member on ' + prettyPhone(phone) + ' and no adult (18+) is left on this number. Please decide what happens to this family.') +
+        '\n\nStill on this number: ' + names + '\n' + SpreadsheetApp.getActiveSpreadsheet().getUrl()
+    });
+  } catch (e) { /* never block a change on email */ }
+}
+
+/** Sets Active / Paused / Cancelled (and the old active column) for one member row, then updates the family. */
+function setMembershipStatus(m, value, who) {
+  var sh = sheet(MEMBERS, MEMBER_HEADERS);
+  var before = mstatusOf(m);
+  sh.getRange(m._row, COL.membership_status).setValue(value);
+  sh.getRange(m._row, COL.active).setValue(value === 'Active');
+  if (before !== value) logChange(who, 'membership_status', fullName(m), before + ' -> ' + value);
+  return syncFamily(normPhone(m.phone), who);
+}
+
+/** One row in the Change log tab. Never blocks the change itself. */
+function logChange(who, action, member, details) {
+  try {
+    sheet(CHANGELOG, CHANGELOG_HEADERS).appendRow([new Date(), String(who || ''), String(action || ''), String(member || ''), String(details || '').substring(0, 500)]);
+  } catch (e) {}
+}
+
+/* ---------- v23: member profile (nextlevel-mma.com/profile) ---------- */
+
+/** Attendance per member name on this phone: { 'first last': { count, recent: [{ date, cls }] } } (newest first). */
+function attendanceFor(phone) {
+  var out = {}, sh = sheet(ATTENDANCE, ATT_HEADERS), last = sh.getLastRow();
+  if (last < 2) return out;
+  var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
+  var rows = sh.getRange(2, 1, last - 1, 6).getValues();
+  for (var i = rows.length - 1; i >= 0; i--) {
+    var r = rows[i];
+    if (normPhone(r[3]) !== phone) continue;
+    var k = nameKey(r[4]);
+    if (!out[k]) out[k] = { count: 0, recent: [] };
+    out[k].count++;
+    if (out[k].recent.length < 10) out[k].recent.push({ date: dateKey(r[1], tz) || (r[0] instanceof Date ? Utilities.formatDate(r[0], tz, 'yyyy-MM-dd') : ''), cls: String(r[5] || '') });
+  }
+  return out;
+}
+
+/** { phone, pin } — the family's profile. */
+function profile(req) {
+  if (!rateOk('lk', MAX_LOOKUPS_PER_MINUTE, 60)) return { ok: false, error: 'busy' };
+  var phone = normPhone(req.phone);
+  if (phone.length !== 10) return { ok: false, error: 'bad_phone' };
+  var family = findMembers(phone);
+  if (!family.length) return { ok: true, found: false };
+  var hash = familyHash(family);
+  if (!hash) return { ok: false, error: 'no_pin' };
+  var bad = checkPin(phone, req.pin, hash);
+  if (bad) return bad;
+  var att = attendanceFor(phone);
+  var people = family.filter(function (m) { return statusOf(m) !== 'rejected'; });
+  var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
+  return { ok: true, found: true, phone: prettyPhone(phone), members: people.map(function (m) {
+    var em = splitEmergency(m.emergency_contact), a = att[nameKey(fullName(m))] || { count: 0, recent: [] }, age = ageOf(m.dob);
+    var signed = waiverOk(m, true);
+    return {
+      key: memberKey(m.first_name, m.last_name), name: fullName(m), type: String(m.membership || '') || 'Standard',
+      status: mstatusOf(m), approval: statusOf(m), primary: isTrue(m.primary),
+      joined: m.joined instanceof Date ? Utilities.formatDate(m.joined, tz, 'yyyy-MM-dd') : String(m.joined || ''),
+      dob: dobText(m.dob), minor: age === null ? !!String(m.parent_name || '').trim() : age < 18, parent: String(m.parent_name || ''),
+      waiver: signed ? 'signed' : '', waiver_note: signed ? String(m.waiver) : '', waiver_link: signed ? '' : waiverLinkFor(m, 'm'),
+      email: String(m.email || ''), em_name: em.name, em_phone: em.phone ? prettyPhone(em.phone) : '',
+      attended: a.count, recent: a.recent
+    };
+  }) };
+}
+
+/** { phone, pin, key, email, em_name, em_phone } — a member fixes their own email and emergency contact. */
+function profileUpdate(req) {
+  if (!rateOk('pu', 60, 60)) return { ok: false, error: 'busy' };
+  var phone = normPhone(req.phone);
+  if (phone.length !== 10) return { ok: false, error: 'bad_phone' };
+  var email = clean(req.email, 100), emName = clean(req.em_name, 80), emPhone = normPhone(req.em_phone);
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: 'bad_email' };
+  if (!emName || emPhone.length !== 10) return { ok: false, error: 'missing_emergency' };
+  var family = findMembers(phone), hash = familyHash(family);
+  if (!hash) return { ok: false, error: 'no_pin' };
+  var bad = checkPin(phone, req.pin, hash);
+  if (bad) return bad;
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(8000)) return { ok: false, error: 'busy' };
+  try {
+    var m = findMembers(phone).filter(function (x) { return statusOf(x) !== 'rejected' && memberKey(x.first_name, x.last_name) === String(req.key || ''); })[0];
+    if (!m) return { ok: false, error: 'changed' };
+    var sh = sheet(MEMBERS, MEMBER_HEADERS), emergency = emName + ', ' + prettyPhone(emPhone);
+    var changed = [];
+    if (String(m.email || '') !== email) changed.push('email');
+    if (String(m.emergency_contact || '') !== emergency) changed.push('emergency contact');
+    sh.getRange(m._row, COL.email).setValue(email);
+    sh.getRange(m._row, COL.emergency_contact).setValue(emergency);
+    if (changed.length) logChange('member', 'profile_update', fullName(m), 'Changed ' + changed.join(' and '));
+    return { ok: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
 
 function memberKey(first, last) {
   return (String(first || '') + ' ' + String(last || '')).trim().toLowerCase().replace(/\s+/g, ' ');
@@ -2100,7 +2394,39 @@ function setup() {
   sc.getRange('A:E').setNumberFormat('@');
   linkSecret();
 
+  // v23: date of birth from signed waivers, membership status, Standard / Family + primary, change log, nightly backups
+  setupMembersV23();
+  sheet(CHANGELOG, CHANGELOG_HEADERS).setFrozenRows(1);
+  backupFolder();
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'nightlyBackup') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('nightlyBackup').timeBased().everyDays(1).atHour(2).create();
+
   MailApp.getRemainingDailyQuota(); // triggers the email permission prompt now
+}
+
+function setupMembersV23() {
+  var sh = sheet(MEMBERS, MEMBER_HEADERS);
+  sh.getRange(1, COL.dob, sh.getMaxRows(), 1).setNumberFormat('@');
+  sh.getRange(2, COL.membership_status, sh.getMaxRows() - 1, 1).setDataValidation(
+    SpreadsheetApp.newDataValidation().requireValueInList(MSTATUSES, true).setAllowInvalid(false).build());
+  var last = sh.getLastRow();
+  if (last < 2) return;
+  // Waivers: phone|name -> date of birth (newest signature wins)
+  var dobs = {}, wv = sheet(WAIVERS, WAIVER_HEADERS), wl = wv.getLastRow();
+  if (wl >= 2) wv.getRange(2, 1, wl - 1, 8).getValues().forEach(function (r) {
+    var t = dobText(r[4]);
+    if (t) dobs[normPhone(r[7]) + '|' + nameKey(r[3])] = t;
+  });
+  var rows = sh.getRange(2, 1, last - 1, MEMBER_HEADERS.length).getValues(), phones = {};
+  rows.forEach(function (r, i) {
+    if (!String(r[1] || '').trim()) return;
+    var o = {}; MEMBER_HEADERS.forEach(function (h, j) { o[h] = r[j]; });
+    var row = i + 2, phone = normPhone(o.phone);
+    if (!dobText(o.dob)) { var d = dobs[phone + '|' + nameKey(fullName(o))]; if (d) sh.getRange(row, COL.dob).setValue(d); }
+    if (!String(o.membership_status || '').trim()) sh.getRange(row, COL.membership_status).setValue(mstatusOf(o));
+    phones[phone] = true;
+  });
+  Object.keys(phones).forEach(function (p) { if (p.length === 10) syncFamily(p, 'setup'); });
 }
 
 /** Deletes Schedule rows for any class that isn't MMA. Returns how many were removed. */
