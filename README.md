@@ -62,4 +62,4 @@ Members tab, column J `status`: Pending → Approved / Rejected. Forgot PIN: cle
 - **Sign-up** asks for date of birth. Under 18 needs a parent/guardian name; adding someone to an existing family needs an adult on that phone.
 - **/profile**: members log in with phone + PIN and see type, status, waiver, classes attended (with recent classes), and can fix their email and emergency contact.
 - **Change log** tab: who changed what and when (staff, members, automatic family changes).
-- **Backups**: every night at 2 AM, a copy of all tabs goes to **NLMMA Backups** next to the Members sheet (30 kept) plus copies of new waiver PDFs. Menu **Next Level MMA → Back up now** runs one immediately.
+- **Backups**: every night at 2 AM, a copy of all tabs goes to **NLMMA Backups** next to the Members sheet (30 kept) plus copies of new waiver PDFs. Run one any time from /staff → Tools → **Back up now** (admin, v24) or the sheet menu **Next Level MMA → Back up now**.

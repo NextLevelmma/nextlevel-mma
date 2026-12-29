@@ -280,6 +280,8 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     <div class="pane hidden" id="p-tools">
       <div class="tools">
         <a class="tool" id="tl-members" target="_blank" rel="noopener"><b>Members Google Sheet ↗</b><span>Set coach / admin PINs (Settings tab), fix raw data, full history.</span></a>
+        <button type="button" class="tool" id="tl-backup" style="text-align:left;font:inherit;cursor:pointer"><b>Back up now</b><span id="tl-backup-note">Copies every tab of the Members sheet and new waiver PDFs. Also runs by itself every night at 2 AM (last 30 kept).</span></button>
+        <a class="tool hidden" id="tl-backups" target="_blank" rel="noopener"><b>Backups (Drive) ↗</b><span>The NLMMA Backups folder: one copy of the Members sheet per backup.</span></a>
         <a class="tool hidden" id="tl-waivers" target="_blank" rel="noopener"><b>Signed waivers (Drive) ↗</b><span>A PDF of every signed waiver, named by date and participant.</span></a>
         <a class="tool" id="tl-content" target="_blank" rel="noopener"><b>Content Google Sheet ↗</b><span>Same text as the Website tab, for bulk edits. Add new rows only with the developer.</span></a>
         <a class="tool" href="https://github.com/NextLevelmma/nextlevel-mma" target="_blank" rel="noopener"><b>Website code (GitHub) ↗</b><span>Every change to the site, with history. The site updates a minute after each change.</span></a>
@@ -365,6 +367,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       if(r.role!=='admin'&&(tab==='schedule'||tab==='website'||tab==='tools')) tab='today';
       if(r.role==='admin'){
         var cfg=window.NLMMA_CMS||{};
+        var bf=$('tl-backups'); if(/^https:\/\/drive\.google\.com\//.test(D.backup_folder_url||'')){ bf.href=D.backup_folder_url; bf.classList.remove('hidden'); } else bf.classList.add('hidden');
         var wf=$('tl-waivers'); if(/^https:\/\/drive\.google\.com\//.test(D.waiver_folder_url||'')){ wf.href=D.waiver_folder_url; wf.classList.remove('hidden'); } else wf.classList.add('hidden');
         [['tl-members',cfg.membersUrl],['tl-content',cfg.editUrl]].forEach(function(x){ var a=$(x[0]); if(/^https:\/\/docs\.google\.com\//.test(x[1]||'')){ a.href=x[1]; a.classList.remove('hidden'); } else a.classList.add('hidden'); });
       }
@@ -471,6 +474,17 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     });
   }
   $('m-q').addEventListener('input',renderMembers);
+  $('tl-backup').addEventListener('click',function(){
+    var b=$('tl-backup'), note=$('tl-backup-note'); if(b.disabled) return;
+    b.disabled=true; b.querySelector('b').textContent='Backing up\u2026';
+    api({action:'staff_action',pin:pin,op:'backup_now'}).then(function(r){
+      b.disabled=false; b.querySelector('b').textContent='Back up now';
+      if(!r.ok){ toast(why(r)); return; }
+      note.textContent='Saved: '+r.name+(r.pdfs?' (+'+r.pdfs+' waiver PDFs)':'')+'.';
+      if(r.folder_url){ var bf=$('tl-backups'); bf.href=r.folder_url; bf.classList.remove('hidden'); }
+      toast('Backup saved');
+    }).catch(function(){ b.disabled=false; b.querySelector('b').textContent='Back up now'; toast(why({})); });
+  });
 
   /* ----- waiver ----- */
   function noWaiver(m){ return m.waiver!=='signed'&&m.status!=='rejected'&&m.active; }

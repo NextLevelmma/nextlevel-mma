@@ -1,5 +1,5 @@
 /**
- * Next Level MMA — registration, check-in, early check-in, trials, staff dashboard + website editor backend (Google Apps Script)  v23
+ * Next Level MMA — registration, check-in, early check-in, trials, staff dashboard + website editor backend (Google Apps Script)  v24
  * Lives in: NLMMA Members sheet > Extensions > Apps Script > Code.gs   (source of truth: GitHub apps-script/Code.gs)
  * To update: paste this file, Save, then Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy
  *            (keeps the same /exec URL).
@@ -48,6 +48,7 @@
  *   door check-in and early check-in are blocked for anyone without a signed waiver.
  *   A paper waiver counts too: type "Signed (paper) <date>" in that member's waiver cell.
  *   The waiver text lives in WAIVER_SECTIONS below. If you change it, also change WAIVER_VERSION.
+ * v24: /staff → Tools has Back up now (admin) and a link to the NLMMA Backups folder.
  * v23 (Phase 1: members and memberships). Run setup once after pasting.
  *   Members get three new columns: dob | membership_status | primary.
  *   - membership (column E) is now filled automatically: Family when 2+ people share the phone (not cancelled/rejected),
@@ -203,7 +204,7 @@ function memo(key, fn) {
 }
 
 function doGet() {
-  return json({ ok: true, service: 'Next Level MMA check-in', version: 23 });
+  return json({ ok: true, service: 'Next Level MMA check-in', version: 24 });
 }
 
 /* ---------- actions ---------- */
@@ -1262,6 +1263,8 @@ function staff(req) {
   if (auth.role === 'admin') {
     var wfid = PropertiesService.getScriptProperties().getProperty('WAIVER_FOLDER_ID');
     out.waiver_folder_url = wfid ? 'https://drive.google.com/drive/folders/' + wfid : '';
+    var bfid = PropertiesService.getScriptProperties().getProperty('BACKUP_FOLDER_ID');
+    out.backup_folder_url = bfid ? 'https://drive.google.com/drive/folders/' + bfid : '';
   }
   if (admin) {
     var schedule = [];
@@ -1291,6 +1294,14 @@ function staffAction(req) {
   if (auth.error) return auth.error;
   var admin = auth.role === 'admin';
   var op = String(req.op || '');
+  if (op === 'backup_now') {
+    // Outside the script lock: a backup takes several seconds and check-ins must not wait for it.
+    if (!admin) return { ok: false, error: 'admin_only' };
+    var bk = nightlyBackup();
+    logChange(auth.role, 'backup_now', '', bk.name + (bk.pdfs ? ' (+' + bk.pdfs + ' waiver PDFs)' : ''));
+    var bf = PropertiesService.getScriptProperties().getProperty('BACKUP_FOLDER_ID');
+    return { ok: true, name: bk.name, pdfs: bk.pdfs, folder_url: bf ? 'https://drive.google.com/drive/folders/' + bf : '' };
+  }
   var lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
