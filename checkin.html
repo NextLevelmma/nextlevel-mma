@@ -184,7 +184,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
   }
   function rid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,10)}
   function pinError(r){
-    if(r.error==='locked') return 'Too many wrong PINs. This number is locked for '+(r.minutes||15)+' minutes. Ask a coach if you forgot your PIN.';
+    if(r.error==='locked') return 'Too many wrong PINs. This number is locked for '+(r.minutes>=60?Math.round(r.minutes/60)+(Math.round(r.minutes/60)===1?' hour':' hours'):(r.minutes||15)+' minutes')+'. Ask a coach if you forgot your PIN.';
     if(r.error==='bad_pin') return 'Wrong PIN. '+r.left+(r.left===1?' try':' tries')+' left before this number is locked.';
     if(r.error==='busy') return 'Lots of check-ins right now. Wait a moment and try again.';
     return FAIL;

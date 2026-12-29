@@ -1,5 +1,5 @@
 /**
- * Next Level MMA — registration, check-in, early check-in, trials, staff dashboard + website editor backend (Google Apps Script)  v21
+ * Next Level MMA — registration, check-in, early check-in, trials, staff dashboard + website editor backend (Google Apps Script)  v22
  * Lives in: NLMMA Members sheet > Extensions > Apps Script > Code.gs   (source of truth: GitHub apps-script/Code.gs)
  * To update: paste this file, Save, then Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy
  *            (keeps the same /exec URL).
@@ -9,7 +9,7 @@
  *   2. The admin changes status to Approved (or Rejected) in the Members tab (dropdown in column J).
  *   3. Only Approved + active members can CHECK IN, and only with phone + 4-digit PIN.
  *   One PIN per phone number: a family that shares a phone shares the PIN.
- *   5 wrong PINs locks that phone for 15 minutes.
+ *   5 wrong PINs locks that phone for 15 minutes. 3 lockouts within 6 hours lock it for 6 hours (v22).
  *   Admin PIN reset: clear the pin_hash cells (column K) for that phone. The member creates a new PIN at the next check-in.
  *
  * Tabs (created / repaired automatically):
@@ -48,6 +48,10 @@
  *   door check-in and early check-in are blocked for anyone without a signed waiver.
  *   A paper waiver counts too: type "Signed (paper) <date>" in that member's waiver cell.
  *   The waiver text lives in WAIVER_SECTIONS below. If you change it, also change WAIVER_VERSION.
+ * v22: PIN lockout hardened. Wrong-PIN counting is done under a lock, so many requests sent at once can't slip past
+ *   the 5-try limit. 3 lockouts within 6 hours = a 6-hour lock, and the admin gets an email. Staff (coach/admin) PINs
+ *   still lock for 15 minutes, never longer, and the admin gets an email (at most one an hour). The Members sheet has a
+ *   'Next Level MMA' menu: Unlock staff login, and Unlock a member's phone (keeps their PIN). Reset PIN also unlocks.
  * v21: MMA only for now (setup removes other programs' rows from the Schedule tab). Early check-in is for TOMORROW's
  *   classes only (the day before, so the coach can plan; not on class day) and the early page shows who else is coming.
  *   Coaches add attendance by hand in /staff (Attendance → Add attendance) for any recent class. The admin edits class
@@ -89,6 +93,8 @@ var MAX_LOOKUPS_PER_MINUTE = 40;  // slows down anyone trying to guess phone num
 var MAX_REGISTERS_PER_HOUR = 30;  // slows down spam registrations
 var MAX_BAD_PINS = 5;             // wrong PINs before the phone is locked
 var LOCK_MINUTES = 15;
+var LONG_LOCK_AFTER = 3;          // v22: this many lockouts within LONG_LOCK_MINUTES ...
+var LONG_LOCK_MINUTES = 360;      // ... lock the phone for 6 hours (Google's cache keeps keys for 6 hours at most)
 var DUPLICATE_WINDOW_MIN = 10;    // same person within 10 minutes = one check-in
 var MAX_FAMILY = 10;
 var SCHEDULE = 'Schedule';
@@ -175,7 +181,7 @@ function memo(key, fn) {
 }
 
 function doGet() {
-  return json({ ok: true, service: 'Next Level MMA check-in', version: 21 });
+  return json({ ok: true, service: 'Next Level MMA check-in', version: 22 });
 }
 
 /* ---------- actions ---------- */
@@ -383,7 +389,7 @@ function register(req) {
       return { ok: false, error: 'set_pin_first' };
     }
     if (hash) {
-      var bad = checkPin(phone, pin, hash);
+      var bad = checkPin(phone, pin, hash, true); // this function already holds the script lock
       if (bad) return bad;
     } else {
       hash = hashPin(phone, pin);
@@ -1123,17 +1129,33 @@ function staffRole(pin) {
   var adminPin = String(settingValue('admin_pin') || '').trim();
   if (adminPin && adminPin.length < 6) adminPin = ''; // too short to be safe: admin login stays off
   if (!coachPin && !adminPin) return { error: { ok: false, error: 'coach_pin_not_set' } };
-  var cache = CacheService.getScriptCache();
-  var fails = Number(cache.get('bad_coach') || 0);
-  if (fails >= MAX_BAD_PINS) return { error: { ok: false, error: 'locked', minutes: LOCK_MINUTES } };
   pin = String(pin || '');
-  var role = adminPin && pin === adminPin ? 'admin' : (coachPin && pin === coachPin ? 'coach' : '');
-  if (!role) {
-    fails++; cache.put('bad_coach', String(fails), LOCK_MINUTES * 60);
-    return { error: fails >= MAX_BAD_PINS ? { ok: false, error: 'locked', minutes: LOCK_MINUTES } : { ok: false, error: 'bad_pin', left: MAX_BAD_PINS - fails } };
+  // v22: count under a lock so many requests at once can't each get a free guess. No 6-hour lock for staff:
+  // a stranger could otherwise keep the coach and admin out of /staff. The admin gets an email instead.
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(8000)) return { error: { ok: false, error: 'busy' } };
+  var result, justLocked = false;
+  try {
+    var cache = CacheService.getScriptCache();
+    var fails = Number(cache.get('bad_coach') || 0);
+    if (fails >= MAX_BAD_PINS) {
+      result = { error: { ok: false, error: 'locked', minutes: LOCK_MINUTES } };
+    } else {
+      var role = adminPin && pin === adminPin ? 'admin' : (coachPin && pin === coachPin ? 'coach' : '');
+      if (!role) {
+        fails++; cache.put('bad_coach', String(fails), LOCK_MINUTES * 60);
+        justLocked = fails >= MAX_BAD_PINS;
+        result = { error: justLocked ? { ok: false, error: 'locked', minutes: LOCK_MINUTES } : { ok: false, error: 'bad_pin', left: MAX_BAD_PINS - fails } };
+      } else {
+        if (fails) cache.remove('bad_coach');
+        result = { role: role };
+      }
+    }
+  } finally {
+    lock.releaseLock();
   }
-  if (fails) cache.remove('bad_coach');
-  return { role: role };
+  if (justLocked) notifyLockout('staff', '');
+  return result;
 }
 
 /** { pin } — everything the dashboard shows, trimmed to the role. */
@@ -1434,7 +1456,7 @@ function staffAction(req) {
       var fam = findMembers(key);
       if (key.length !== 10 || !fam.length) return { ok: false, error: 'changed' };
       writeHash(fam, '');
-      CacheService.getScriptCache().remove('bad_' + key);
+      clearPinLock(key);
       return { ok: true, count: fam.length };
     }
     if (op === 'schedule_active') {
@@ -1726,20 +1748,110 @@ function hashPin(phone, pin) {
   return bytes.map(function (b) { var h = (b & 0xff).toString(16); return h.length === 1 ? '0' + h : h; }).join('');
 }
 
-/** Returns null when the PIN is right, or an error object (bad_pin with tries left, or locked). */
-function checkPin(phone, pin, hash) {
-  var cache = CacheService.getScriptCache();
-  var k = 'bad_' + phone;
-  var fails = Number(cache.get(k) || 0);
-  if (fails >= MAX_BAD_PINS) return { ok: false, error: 'locked', minutes: LOCK_MINUTES };
-  if (/^\d{4}$/.test(String(pin || '')) && hashPin(phone, String(pin)) === hash) {
-    if (fails) cache.remove(k);
-    return null;
+/**
+ * Returns null when the PIN is right, or an error object (bad_pin with tries left, locked, or busy).
+ * v22: the count is read and written under the script lock, so a burst of requests sent at once gets no extra tries.
+ * `held` = the caller already holds the script lock (register). 3 lockouts within 6 hours lock the phone for 6 hours.
+ */
+function checkPin(phone, pin, hash, held) {
+  var lock = null;
+  if (!held) {
+    lock = LockService.getScriptLock();
+    if (!lock.tryLock(8000)) return { ok: false, error: 'busy' };
   }
-  fails++;
-  cache.put(k, String(fails), LOCK_MINUTES * 60);
-  if (fails >= MAX_BAD_PINS) return { ok: false, error: 'locked', minutes: LOCK_MINUTES };
-  return { ok: false, error: 'bad_pin', left: MAX_BAD_PINS - fails };
+  var result = null, longLock = false;
+  try {
+    var cache = CacheService.getScriptCache();
+    var k = 'bad_' + phone;
+    var until = Number(cache.get('long_' + phone) || 0);
+    var fails = Number(cache.get(k) || 0);
+    if (until > Date.now()) {
+      result = { ok: false, error: 'locked', minutes: Math.max(1, Math.ceil((until - Date.now()) / 60000)) };
+    } else if (fails >= MAX_BAD_PINS) {
+      result = { ok: false, error: 'locked', minutes: LOCK_MINUTES };
+    } else if (/^\d{4}$/.test(String(pin || '')) && hashPin(phone, String(pin)) === hash) {
+      if (fails) cache.remove(k);
+      result = null;
+    } else {
+      fails++;
+      cache.put(k, String(fails), LOCK_MINUTES * 60);
+      if (fails < MAX_BAD_PINS) {
+        result = { ok: false, error: 'bad_pin', left: MAX_BAD_PINS - fails };
+      } else {
+        var times = Number(cache.get('lks_' + phone) || 0) + 1;
+        cache.put('lks_' + phone, String(times), LONG_LOCK_MINUTES * 60);
+        if (times >= LONG_LOCK_AFTER) {
+          cache.put('long_' + phone, String(Date.now() + LONG_LOCK_MINUTES * 60000), LONG_LOCK_MINUTES * 60);
+          cache.remove('lks_' + phone);
+          longLock = true;
+          result = { ok: false, error: 'locked', minutes: LONG_LOCK_MINUTES };
+        } else {
+          result = { ok: false, error: 'locked', minutes: LOCK_MINUTES };
+        }
+      }
+    }
+  } finally {
+    if (lock) lock.releaseLock();
+  }
+  if (longLock) notifyLockout('member', phone);
+  return result;
+}
+
+/** Removes every lock on a phone (short lock, lockout count, 6-hour lock). The PIN itself is kept. */
+function clearPinLock(phone) {
+  CacheService.getScriptCache().removeAll(['bad_' + phone, 'lks_' + phone, 'long_' + phone]);
+}
+
+/** Emails the admin about a lockout. Staff: at most one email an hour. Never blocks a check-in. */
+function notifyLockout(kind, phone) {
+  try {
+    var cache = CacheService.getScriptCache();
+    if (kind === 'staff') {
+      if (cache.get('mail_staff_lock')) return;
+      cache.put('mail_staff_lock', '1', 3600);
+    }
+    var to = PropertiesService.getScriptProperties().getProperty('ADMIN_EMAIL') || Session.getEffectiveUser().getEmail();
+    if (!to) return;
+    var url = SpreadsheetApp.getActiveSpreadsheet().getUrl();
+    var subject, body;
+    if (kind === 'staff') {
+      subject = 'Staff login locked: too many wrong PINs';
+      body = 'Someone typed ' + MAX_BAD_PINS + ' wrong staff PINs at ' + siteUrl() + '/staff, so staff login is locked for ' +
+             LOCK_MINUTES + ' minutes.\n\nIf that was not you or a coach, consider changing coach_pin / admin_pin in the Settings tab.\n' +
+             'To unlock now: open the Members sheet, menu Next Level MMA > Unlock staff login.\n' + url;
+    } else {
+      subject = 'Member phone locked for ' + (LONG_LOCK_MINUTES / 60) + ' hours: ' + prettyPhone(phone);
+      body = 'The phone number ' + prettyPhone(phone) + ' had ' + LONG_LOCK_AFTER + ' lockouts for wrong PINs in a short time, ' +
+             'so it is locked for ' + (LONG_LOCK_MINUTES / 60) + ' hours.\n\nIf the member just forgot the PIN: /staff > Members > Reset PIN ' +
+             '(they create a new one at the next check-in), or menu Next Level MMA > Unlock a member\'s phone in the Members sheet ' +
+             '(keeps their PIN).\nIf the member did not do this, someone may be guessing their PIN.\n' + url;
+    }
+    MailApp.sendEmail({ to: to, subject: subject, body: body, name: 'Next Level MMA' });
+  } catch (e) { /* email is a convenience; never block a check-in */ }
+}
+
+/* ---------- Members sheet menu (v22) ---------- */
+
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('Next Level MMA')
+    .addItem('Unlock staff login', 'menuUnlockStaff')
+    .addItem('Unlock a member\'s phone', 'menuUnlockPhone')
+    .addToUi();
+}
+
+function menuUnlockStaff() {
+  CacheService.getScriptCache().removeAll(['bad_coach', 'mail_staff_lock']);
+  SpreadsheetApp.getUi().alert('Staff login is unlocked.');
+}
+
+function menuUnlockPhone() {
+  var ui = SpreadsheetApp.getUi();
+  var r = ui.prompt('Unlock a member\'s phone', 'Phone number (10 digits). Their PIN stays the same.', ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  var phone = normPhone(r.getResponseText());
+  if (phone.length !== 10) { ui.alert('That is not a 10-digit phone number.'); return; }
+  clearPinLock(phone);
+  ui.alert(prettyPhone(phone) + ' is unlocked. The member can check in with their PIN now.');
 }
 
 function familyHash(family) {

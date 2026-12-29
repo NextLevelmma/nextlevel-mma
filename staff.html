@@ -327,8 +327,9 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
   function td(text,small){ var c=el('td'); c.appendChild(document.createTextNode(text||'')); if(small){ c.appendChild(el('br')); c.appendChild(el('small','',small)); } return c; }
   function why(r){
     if(r.error==='coach_pin_not_set') return 'No staff PIN is set yet. Add coach_pin / admin_pin in the Settings tab of the Members sheet.';
-    if(r.error==='locked') return 'Too many wrong PINs. Locked for '+(r.minutes||15)+' minutes.';
+    if(r.error==='locked') return 'Too many wrong PINs. Locked for '+(r.minutes>=60?Math.round(r.minutes/60)+(Math.round(r.minutes/60)===1?' hour':' hours'):(r.minutes||15)+' minutes')+'.';
     if(r.error==='bad_pin') return 'Wrong PIN. '+r.left+(r.left===1?' try':' tries')+' left.';
+    if(r.error==='busy') return 'Busy right now. Wait a moment and try again.';
     if(r.error==='changed') return 'That row changed in the Sheet. Refreshing, then try again.';
     if(r.error==='admin_only') return 'Only the admin can do that.';
     if(r.error==='send_failed') return 'Email could not be sent: '+(r.detail||'unknown error');

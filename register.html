@@ -196,7 +196,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
           return;
         }
         if(r.error==='bad_pin') return err('That phone number is already registered and the PIN doesn’t match. '+r.left+(r.left===1?' try':' tries')+' left. To add a family member, enter the family’s existing PIN.');
-        if(r.error==='locked') return err('Too many wrong PINs. This number is locked for '+(r.minutes||15)+' minutes. Ask a coach if you forgot the PIN.');
+        if(r.error==='locked') return err('Too many wrong PINs. This number is locked for '+(r.minutes>=60?Math.round(r.minutes/60)+(Math.round(r.minutes/60)===1?' hour':' hours'):(r.minutes||15)+' minutes')+'. Ask a coach if you forgot the PIN.');
         if(r.error==='already_registered') return err(d.first+' '+d.last+' is already registered on this number'+(r.status==='pending'?' and waiting for approval.':'. Go to Check in.'));
         err(ERR[r.error]||'Registration did not go through. Try again, or ask a coach.');
       })

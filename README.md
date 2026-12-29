@@ -47,3 +47,9 @@ Members tab, column J `status`: Pending → Approved / Rejected. Forgot PIN: cle
 - **Today's count** now includes everyone who checked in (walk-ins too), not just early check-ins. The Attendance tab has a new `class_start` column.
 - **Private links.** Waiver and register links now look like `/waiver?k=…` and `/register?k=…`. No names, phones or emails are in the address; the page asks the backend who the link is for. Links sent before v21 still work.
 - Faster dashboard: Settings and Schedule are read once per request.
+
+## PIN lockout (v22)
+- **Members:** 5 wrong PINs lock that phone for 15 minutes. 3 lockouts within 6 hours lock it for **6 hours**, and the admin gets an email.
+- **Staff (/staff):** 5 wrong coach/admin PINs lock staff login for 15 minutes, never longer (so a stranger can't keep you out). The admin gets an email, at most one an hour.
+- Wrong PINs are counted under a lock, so sending many requests at once gives no extra tries.
+- **Unlock:** in the Members sheet, menu **Next Level MMA → Unlock staff login** or **Unlock a member's phone** (keeps their PIN). /staff → Reset PIN also unlocks (the member makes a new PIN).
