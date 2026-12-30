@@ -115,6 +115,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     <div class="pick-list" id="pick-list"></div>
     <div class="note hidden" id="pick-pending"></div>
     <div class="note hidden" id="pick-waiver"></div>
+    <div class="note hidden" id="pick-paused"></div>
     <div class="error hidden" id="err-pick" role="alert"></div>
     <button type="button" class="btn" id="btn-pick">Check in</button>
     <a class="btn secondary" id="btn-addfam" href="/register?add=1">+ Register a family member</a>
@@ -229,7 +230,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
   }
 
   /* ----- pick view ----- */
-  function renderPick(pending,needs){
+  function renderPick(pending,needs,paused){
     var list=$('pick-list'); list.innerHTML='';
     cur.members.forEach(function(m,i){
       var row=document.createElement('div'); row.className='pick'+(m.on?' on':'');
@@ -252,6 +253,9 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       needs.forEach(function(x,i){ var a=document.createElement('a'); a.href=rel(x.link); a.textContent='sign for '+x.display; if(i) pw.appendChild(document.createTextNode(', ')); pw.appendChild(a); });
       pw.classList.remove('hidden');
     } else pw.classList.add('hidden');
+    var pp=$('pick-paused');
+    if(paused&&paused.length){ pp.textContent=joinNames(paused).replace(/\.$/,'')+': membership paused, can\u2019t check in. See a coach to resume.'; pp.classList.remove('hidden'); }
+    else pp.classList.add('hidden');
     $('btn-addfam').href='/register?add=1';
     err($('err-pick')); updatePickBtn();
   }
@@ -270,7 +274,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     if($('p-remember').checked) store(KEY,cur.phone);
     if(r.checkin_classes&&r.checkin_classes.length){ OPTS=r.checkin_classes.map(function(c){return {v:c.start+'|'+c.cls,cls:c.cls,start:c.start,label:c.start?c.start+' \u00b7 '+c.cls:c.cls}}); }
     cur.members=r.members.map(function(p){return {key:p.key,display:p.display,cls:bestClass(p.program),on:r.members.length===1}});
-    renderPick(r.pending,r.needs_waiver); show('view-pick');
+    renderPick(r.pending,r.needs_waiver,r.paused); show('view-pick');
   }
 
   /* ----- phone + PIN ----- */

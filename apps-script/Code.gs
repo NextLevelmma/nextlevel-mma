@@ -1,5 +1,5 @@
 /**
- * Next Level MMA — registration, check-in, early check-in, trials, staff dashboard + website editor backend (Google Apps Script)  v24
+ * Next Level MMA — registration, check-in, early check-in, trials, staff dashboard + website editor backend (Google Apps Script)  v25
  * Lives in: NLMMA Members sheet > Extensions > Apps Script > Code.gs   (source of truth: GitHub apps-script/Code.gs)
  * To update: paste this file, Save, then Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy
  *            (keeps the same /exec URL).
@@ -48,6 +48,7 @@
  *   door check-in and early check-in are blocked for anyone without a signed waiver.
  *   A paper waiver counts too: type "Signed (paper) <date>" in that member's waiver cell.
  *   The waiver text lives in WAIVER_SECTIONS below. If you change it, also change WAIVER_VERSION.
+ * v25: check-in and early check-in say which family members are paused (instead of just leaving them out).
  * v24: /staff → Tools has Back up now (admin) and a link to the NLMMA Backups folder.
  * v23 (Phase 1: members and memberships). Run setup once after pasting.
  *   Members get three new columns: dob | membership_status | primary.
@@ -204,7 +205,7 @@ function memo(key, fn) {
 }
 
 function doGet() {
-  return json({ ok: true, service: 'Next Level MMA check-in', version: 24 });
+  return json({ ok: true, service: 'Next Level MMA check-in', version: 25 });
 }
 
 /* ---------- actions ---------- */
@@ -240,7 +241,8 @@ function lookup(req) {
     return { key: memberKey(m.first_name, m.last_name), display: shortOrFull(m, approved), link: waiverLinkFor(m, 'm') };
   });
   if (!ready.length) return { ok: true, found: true, status: 'needs_waiver', needs_waiver: needs, pending: pending };
-  var out = { ok: true, found: true, members: listView(ready), pending: pending, needs_waiver: needs };
+  var out = { ok: true, found: true, members: listView(ready), pending: pending, needs_waiver: needs,
+              paused: family.filter(function (m) { return statusOf(m) === 'approved' && mstatusOf(m) === 'Paused'; }).map(function (m) { return shortOrFull(m, family); }) };
   if (req.early || req.today) {
     // Early check-in page: tomorrow's classes (v21).
     var eb = earlyClasses();
