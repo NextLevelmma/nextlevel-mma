@@ -1,5 +1,5 @@
 /**
- * Next Level MMA — registration, check-in, early check-in, trials, staff dashboard + website editor backend (Google Apps Script)  v26
+ * Next Level MMA — registration, check-in, early check-in, trials, staff dashboard + website editor backend (Google Apps Script)  v27
  * Lives in: NLMMA Members sheet > Extensions > Apps Script > Code.gs   (source of truth: GitHub apps-script/Code.gs)
  * To update: paste this file, Save, then Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy
  *            (keeps the same /exec URL).
@@ -48,6 +48,7 @@
  *   door check-in and early check-in are blocked for anyone without a signed waiver.
  *   A paper waiver counts too: type "Signed (paper) <date>" in that member's waiver cell.
  *   The waiver text lives in WAIVER_SECTIONS below. If you change it, also change WAIVER_VERSION.
+ * v27: settings are stored as text, so Sheets can't turn billing_start (2027-01) into a date; dates already converted are read back correctly.
  * v26 (Phase 2: pricing and manual payments). Run setup once after pasting.
  *   Settings (editable in /staff -> Payments): price_primary, family_discount_pct, due_day, grace_days, overdue_blocks_checkin,
  *   zelle_to, zelle_name, contract_months, contract_discount_pct, contract_enabled, billing_start.
@@ -220,7 +221,7 @@ function memo(key, fn) {
 }
 
 function doGet() {
-  return json({ ok: true, service: 'Next Level MMA check-in', version: 26 });
+  return json({ ok: true, service: 'Next Level MMA check-in', version: 27 });
 }
 
 /* ---------- actions ---------- */
@@ -2560,7 +2561,12 @@ var PAY_SETTINGS = [
 ];
 
 function paySetting(key) {
-  var v = String(settingValue(key) === undefined ? '' : settingValue(key)).trim();
+  var raw = settingValue(key);
+  if (raw instanceof Date) {
+    // Sheets turns "2027-01" into a date; read it back as text.
+    raw = Utilities.formatDate(raw, SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone(), key === 'billing_start' ? 'yyyy-MM' : 'yyyy-MM-dd');
+  }
+  var v = String(raw === undefined || raw === null ? '' : raw).trim();
   if (v !== '') return v;
   for (var i = 0; i < PAY_SETTINGS.length; i++) if (PAY_SETTINGS[i][0] === key) return PAY_SETTINGS[i][1];
   return '';
@@ -2883,14 +2889,17 @@ function cleanPaySetting(key, v) {
 
 function setSettingValue(key, value) {
   var st = sheet(SETTINGS, SETTINGS_HEADERS), rows = st.getDataRange().getValues();
-  for (var i = 1; i < rows.length; i++) if (String(rows[i][0]).trim() === key) { st.getRange(i + 1, 2).setValue(value); return; }
+  for (var i = 1; i < rows.length; i++) if (String(rows[i][0]).trim() === key) { st.getRange(i + 1, 2).setNumberFormat('@').setValue("'" + value); return; }
   var note = (PAY_SETTINGS.filter(function (s) { return s[0] === key; })[0] || ['', '', ''])[2];
-  st.appendRow([key, value, note]);
+  st.appendRow([key, "'" + value, note]);
 }
 
 function setupPaymentsV26() {
   var st = sheet(SETTINGS, SETTINGS_HEADERS);
-  PAY_SETTINGS.forEach(function (s) { if (!hasSetting(s[0])) st.appendRow([s[0], s[1], s[2]]); });
+  PAY_SETTINGS.forEach(function (s) { if (!hasSetting(s[0])) st.appendRow([s[0], "'" + s[1], s[2]]); });
+  // v27: a billing_start that Sheets turned into a date goes back to text
+  var bs = settingValue('billing_start');
+  if (bs instanceof Date) setSettingValue('billing_start', paySetting('billing_start'));
   var ps = sheet(PAYMENTS, PAY_HEADERS);
   ps.setFrozenRows(1);
   ps.getRange('C:C').setNumberFormat('@'); ps.getRange('E:E').setNumberFormat('@'); ps.getRange('I:I').setNumberFormat('@');
