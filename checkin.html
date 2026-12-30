@@ -215,7 +215,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     if(kind==='overdue'){
       $('st-eyebrow').textContent='Payment overdue';
       $('st-title').textContent='Payment needed';
-      $('st-text').textContent='Your membership payment'+(list&&list.owed?' of $'+Number(list.owed).toFixed(2):'')+' is overdue. Pay with Zelle from My profile (nextlevel-mma.com/profile), or see a coach.';
+      $('st-text').textContent=(list&&list.names&&list.names.length?joinNames(list.names).replace(/\.$/,'')+': p':'P')+'ayment overdue'+(list&&list.owed?' ($'+Number(list.owed).toFixed(2)+')':'')+'. Pay with Zelle from My profile (nextlevel-mma.com/profile), or see a coach.';
       reg.href='/profile'; reg.textContent='Open My profile'; reg.classList.remove('hidden');
       show('view-status'); return;
     }
@@ -237,7 +237,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
   }
 
   /* ----- pick view ----- */
-  function renderPick(pending,needs,paused){
+  function renderPick(pending,needs,paused,hold){
     var list=$('pick-list'); list.innerHTML='';
     cur.members.forEach(function(m,i){
       var row=document.createElement('div'); row.className='pick'+(m.on?' on':'');
@@ -260,9 +260,10 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       needs.forEach(function(x,i){ var a=document.createElement('a'); a.href=rel(x.link); a.textContent='sign for '+x.display; if(i) pw.appendChild(document.createTextNode(', ')); pw.appendChild(a); });
       pw.classList.remove('hidden');
     } else pw.classList.add('hidden');
-    var pp=$('pick-paused');
-    if(paused&&paused.length){ pp.textContent=joinNames(paused).replace(/\.$/,'')+': membership paused, can\u2019t check in. See a coach to resume.'; pp.classList.remove('hidden'); }
-    else pp.classList.add('hidden');
+    var pp=$('pick-paused'), msg=[];
+    if(paused&&paused.length) msg.push(joinNames(paused).replace(/\.$/,'')+': membership paused, can\u2019t check in. See a coach to resume.');
+    if(hold&&hold.length) msg.push(joinNames(hold).replace(/\.$/,'')+': payment overdue, can\u2019t check in until paid. Pay from My profile.');
+    if(msg.length){ pp.textContent=msg.join(' '); pp.classList.remove('hidden'); } else pp.classList.add('hidden');
     $('btn-addfam').href='/register?add=1';
     err($('err-pick')); updatePickBtn();
   }
@@ -282,7 +283,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     if($('p-remember').checked) store(KEY,cur.phone);
     if(r.checkin_classes&&r.checkin_classes.length){ OPTS=r.checkin_classes.map(function(c){return {v:c.start+'|'+c.cls,cls:c.cls,start:c.start,label:c.start?c.start+' \u00b7 '+c.cls:c.cls}}); }
     cur.members=r.members.map(function(p){return {key:p.key,display:p.display,cls:bestClass(p.program),on:r.members.length===1}});
-    renderPick(r.pending,r.needs_waiver,r.paused); show('view-pick');
+    renderPick(r.pending,r.needs_waiver,r.paused,r.payment_hold); show('view-pick');
   }
 
   /* ----- phone + PIN ----- */

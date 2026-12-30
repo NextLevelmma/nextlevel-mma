@@ -57,6 +57,9 @@
  *   founding members start 2027-01-01. Bills are per person; the first contract_months (6) payments are the contract,
  *   then month to month. Paused/cancelled members are not billed. setup voids unpaid bills made with the old prices and
  *   removes the old settings (price_primary, family_discount_pct, due_day, billing_start, contract_discount_pct).
+ *   Payment hold (per person): a member whose own bill is overdue (grace_days past due) can't check in until it's paid;
+ *   the rest of the family still can (overdue_blocks_checkin, on by default). Paused = voluntary, not billed.
+ *   Members pick which person's bill(s) they're paying on /profile.
  *   The old 6-months-up-front contract offer is switched off; contract signing comes back for the 6-month monthly contract.
  * v27: settings are stored as text, so Sheets can't turn billing_start (2027-01) into a date; dates already converted are read back correctly.
  * v26 (Phase 2: pricing and manual payments). Run setup once after pasting.
@@ -263,13 +266,18 @@ function lookup(req) {
 
   var pending = live.filter(function (m) { return statusOf(m) === 'pending'; }).map(display);
   if (!approved.length) return { ok: true, found: true, status: 'pending', pending: pending };
-  if (payOn('overdue_blocks_checkin')) { var fb = familyBilling(phone); if (fb.overdue) return { ok: true, found: true, status: 'overdue', owed: fb.owed }; }
+  // v28: payment hold per person; the rest of the family can still check in.
+  var held = heldMap(phone);
+  var onHold = approved.filter(function (m) { return held[nameKey(fullName(m))]; });
+  approved = approved.filter(function (m) { return !held[nameKey(fullName(m))]; });
+  if (!approved.length) return { ok: true, found: true, status: 'overdue', owed: familyBilling(phone).owed, names: onHold.map(function (m) { return shortOrFull(m, family); }) };
   var ready = approved.filter(waiverOk);
   var needs = approved.filter(function (m) { return !waiverOk(m); }).map(function (m) {
     return { key: memberKey(m.first_name, m.last_name), display: shortOrFull(m, approved), link: waiverLinkFor(m, 'm') };
   });
   if (!ready.length) return { ok: true, found: true, status: 'needs_waiver', needs_waiver: needs, pending: pending };
   var out = { ok: true, found: true, members: listView(ready), pending: pending, needs_waiver: needs,
+              payment_hold: onHold.map(function (m) { return shortOrFull(m, family); }),
               paused: family.filter(function (m) { return statusOf(m) === 'approved' && mstatusOf(m) === 'Paused'; }).map(function (m) { return shortOrFull(m, family); }) };
   if (req.early || req.today) {
     // Early check-in page: tomorrow's classes (v21).
@@ -347,7 +355,7 @@ function checkin(req) {
   if (!hash) return { ok: false, error: 'no_pin' };
   var bad = checkPin(phone, req.pin, hash);
   if (bad) return bad;
-  if (payOn('overdue_blocks_checkin') && familyBilling(phone).overdue) return { ok: false, error: 'overdue' };
+  var held = heldMap(phone), heldNames = [];
 
   var lock = LockService.getScriptLock();
   lock.waitLock(10000);
@@ -370,6 +378,7 @@ function checkin(req) {
         return isActive(x) && statusOf(x) === 'approved' && memberKey(x.first_name, x.last_name) === k;
       })[0];
       if (m && !waiverOk(m)) { unsigned.push(display(m)); return; }
+      if (m && held[nameKey(fullName(m))]) { heldNames.push(display(m)); return; }
       if (m && !targets.some(function (t) { return t.m === m; })) {
         // The class must be one that's open now; otherwise use the open class that fits their program (or the first one).
         var want = clean(it.cls, 60), cls = !openNames ? (want || 'Unspecified') : openNames.indexOf(want) > -1 ? want : '';
@@ -380,7 +389,7 @@ function checkin(req) {
         targets.push({ m: m, cls: cls, start: startOf(cls, clean(it.start, 20)) });
       }
     });
-    if (!targets.length) return { ok: false, error: unsigned.length ? 'needs_waiver' : 'not_approved', names: unsigned };
+    if (!targets.length) return { ok: false, error: heldNames.length ? 'overdue' : unsigned.length ? 'needs_waiver' : 'not_approved', names: heldNames.length ? heldNames : unsigned };
 
     var recent = recentCheckins(phone);
     var now = new Date();
@@ -1081,7 +1090,6 @@ function rsvp(req) {
   if (!hash) return { ok: false, error: 'no_pin' };
   var bad = checkPin(phone, req.pin, hash);
   if (bad) return bad;
-  if (payOn('overdue_blocks_checkin') && familyBilling(phone).overdue) return { ok: false, error: 'overdue' };
 
   var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
   var board = earlyClasses();
@@ -1094,14 +1102,14 @@ function rsvp(req) {
     return { ok: false, error: idDate <= today ? 'same_day' : 'no_class', classes: board.classes };
   }
 
-  var people = [];
+  var people = [], rheld = heldMap(phone);
   (req.items || []).slice(0, MAX_FAMILY).forEach(function (k) {
     var m = family.filter(function (x) {
       return isActive(x) && statusOf(x) === 'approved' && memberKey(x.first_name, x.last_name) === String(k);
     })[0];
-    if (m && waiverOk(m) && people.indexOf(m) < 0) people.push(m);
+    if (m && waiverOk(m) && !rheld[nameKey(fullName(m))] && people.indexOf(m) < 0) people.push(m);
   });
-  if (!people.length) return { ok: false, error: 'not_approved' };
+  if (!people.length) return { ok: false, error: Object.keys(rheld).length ? 'overdue' : 'not_approved' };
 
   var lock = LockService.getScriptLock();
   lock.waitLock(10000);
@@ -1235,7 +1243,7 @@ function staff(req) {
   var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
   var fmt = function (v, p) { return v instanceof Date ? Utilities.formatDate(v, tz, p) : String(v || ''); };
 
-  var members = [];
+  var members = [], overAll = overdueAll();
   var mrows = sheet(MEMBERS, MEMBER_HEADERS).getDataRange().getValues();
   for (var i = 1; i < mrows.length; i++) {
     var r = mrows[i], o = {};
@@ -1247,7 +1255,8 @@ function staff(req) {
               waiver: waiverOk(o, true) ? 'signed' : '', waiver_note: /^signed/i.test(String(o.waiver || '')) ? String(o.waiver) : '',
               minor: !!String(o.parent_name || '').trim(),
               mstatus: mstatusOf(o), type: planOf(o).name, price: planOf(o).price, tier: tierOf(o), primary: isTrue(o.primary),
-              start: startOf(o), next_due: billable(o) ? nextDueFor(startOf(o), todayStr()) : '' };
+              start: startOf(o), next_due: billable(o) ? nextDueFor(startOf(o), todayStr()) : '',
+              payment_due: !!overAll[normPhone(o.phone) + '|' + nameKey(fullName(o))] };
     var oAge = ageOf(o.dob);
     if (oAge !== null) m.minor = oAge < 18;
     if (admin) {
@@ -2304,7 +2313,7 @@ function profile(req) {
   var att = attendanceFor(phone);
   var people = family.filter(function (m) { return statusOf(m) !== 'rejected'; });
   var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
-  var bill = familyBilling(phone), charges = familyCharges(phone);
+  var bill = familyBilling(phone), charges = familyCharges(phone), overMine = overdueMap(phone);
   var billing = { owed: bill.owed, overdue: bill.overdue, open: bill.open, history: bill.history, contract: bill.contract,
                   monthly: charges.total, lines: charges.lines, zelle_to: paySetting('zelle_to'), zelle_name: paySetting('zelle_name'),
                   grace_days: payNum('grace_days', 0, 60),
@@ -2315,7 +2324,8 @@ function profile(req) {
     return {
       key: memberKey(m.first_name, m.last_name), name: fullName(m), first: String(m.first_name || ''), last: String(m.last_name || ''),
       type: planOf(m).name, price: planOf(m).price, start: startOf(m), next_due: billable(m) ? nextDueFor(startOf(m), todayStr()) : '',
-      contract: contractInfo(startOf(m), todayStr()),
+      contract: contractInfo(startOf(m), todayStr()), payment_due: !!overMine[nameKey(fullName(m))],
+      payment_hold: payOn('overdue_blocks_checkin') && !!overMine[nameKey(fullName(m))],
       status: mstatusOf(m), approval: statusOf(m), primary: isTrue(m.primary),
       joined: m.joined instanceof Date ? Utilities.formatDate(m.joined, tz, 'yyyy-MM-dd') : String(m.joined || ''),
       dob: dobText(m.dob), minor: age === null ? !!String(m.parent_name || '').trim() : age < 18, parent: String(m.parent_name || ''),
@@ -2589,7 +2599,7 @@ var PAY_SETTINGS = [
   ['youth_age', '16', 'Members younger than this pay the Junior price.'],
   ['cycle_days', '30', 'Days between payments. Each member pays on their own date, starting the day they are approved.'],
   ['grace_days', '3', 'Days after the due date before an unpaid bill counts as overdue.'],
-  ['overdue_blocks_checkin', 'FALSE', 'TRUE = families with an overdue bill cannot check in. FALSE = only flagged.'],
+  ['overdue_blocks_checkin', 'TRUE', 'TRUE = a member whose own bill is overdue cannot check in until it is paid (the rest of the family still can). FALSE = only flagged.'],
   ['zelle_to', 'admin@nextlevel-mma.com', 'Zelle email or phone members send payments to.'],
   ['zelle_name', 'Next Level MMA LLC', 'Name members see on Zelle for that account.'],
   ['zelle_qr', '/zelle-qr.png', 'Zelle QR code image shown on the profile (a file on the website, e.g. /zelle-qr.png). Empty = no QR code. Keep it matching zelle_to / zelle_name.'],
@@ -2695,6 +2705,25 @@ function contractInfo(start, on) {
 }
 function billable(m) { return statusOf(m) === 'approved' && mstatusOf(m) === 'Active'; }
 
+/** v28: members (by name key) on this phone with an overdue bill of their own. Family bills from before v28 count for everyone. */
+function overdueMap(phone) {
+  var out = {}, today = todayStr(), fam = null;
+  payRows().forEach(function (b) {
+    if (b.phone !== phone || !billView(b, today).overdue) return;
+    if (b.kind === 'cycle') out[nameKey(b.family)] = true;
+    else { fam = fam || findMembers(phone); fam.forEach(function (m) { out[nameKey(fullName(m))] = true; }); }
+  });
+  return out;
+}
+/** Members held from check-in for an unpaid bill (only when overdue_blocks_checkin = TRUE). */
+function heldMap(phone) { return payOn('overdue_blocks_checkin') ? overdueMap(phone) : {}; }
+/** 'phone|name key' -> true for every member with an overdue bill of their own (for /staff). */
+function overdueAll() {
+  var out = {}, today = todayStr();
+  payRows().forEach(function (b) { if (b.kind === 'cycle' && billView(b, today).overdue) out[b.phone + '|' + nameKey(b.family)] = true; });
+  return out;
+}
+
 /** Public plan prices for the sign-up page (from Settings, so /staff changes show up right away). */
 function plansPublic() {
   return { ok: true, youth_age: payNum('youth_age', 1, 30), cycle_days: cycleDays(), contract_months: payNum('contract_months', 0, 24),
@@ -2785,7 +2814,7 @@ function runBilling() {
       var pl = planOf(m, cs), ci = contractInfo(st, cs);
       if (pl.price === null) { unpriced.push(name + ' (' + pl.name + ')'); continue; }
       var what = pl.name + (ci && !ci.monthToMonth ? ' \u00b7 contract payment ' + ci.payment + ' of ' + ci.months : ' \u00b7 month to month');
-      var id = 'B' + cs.replace(/-/g, '') + '-' + phone.slice(-4) + '-' + Utilities.getUuid().slice(0, 4);
+      var id = 'B' + cs.replace(/-/g, '') + '-' + phone.slice(-4) + '-' + (i + 1) + '-' + Utilities.getUuid().slice(0, 4); // member row keeps ids unique
       rows.push([id, new Date(), "'" + phone, name, "'" + cs, 'cycle', what, pl.price, "'" + cs, 'Due', '', '', '', '', '', '', "'" + cs, "'" + addDays(cs, cd - 1)]);
       made.push(name + ' ' + money(pl.price));
     }
@@ -3034,6 +3063,7 @@ function setupPlansV28() {
   if (_MEMO) delete _MEMO.settings;
   PAY_SETTINGS.forEach(function (x) { if (!hasSetting(x[0])) st.appendRow([x[0], "'" + x[1], x[2]]); });
   setSettingValue('contract_enabled', 'FALSE');
+  setSettingValue('overdue_blocks_checkin', 'TRUE'); // v28: unpaid members are held until they pay (per person)
   if (_MEMO) delete _MEMO.settings;
 
   var sh = sheet(MEMBERS, MEMBER_HEADERS), last = sh.getLastRow(), phones = {};

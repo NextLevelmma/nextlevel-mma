@@ -327,7 +327,10 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
         cw.classList.remove('hidden');
       } else cw.classList.add('hidden');
       var cp=$('c-paused');
-      if(r.paused&&r.paused.length){ cp.textContent=joinNames(r.paused).replace(/\.$/,'')+': membership paused, can\u2019t check in. See a coach to resume.'; cp.classList.remove('hidden'); } else cp.classList.add('hidden');
+      var cmsg=[];
+      if(r.paused&&r.paused.length) cmsg.push(joinNames(r.paused).replace(/\.$/,'')+': membership paused, can\u2019t check in. See a coach to resume.');
+      if(r.payment_hold&&r.payment_hold.length) cmsg.push(joinNames(r.payment_hold).replace(/\.$/,'')+': payment overdue, can\u2019t check in until paid. Pay from My profile.');
+      if(cmsg.length){ cp.textContent=cmsg.join(' '); cp.classList.remove('hidden'); } else cp.classList.add('hidden');
       if($('l-remember').checked) store(KEY,d);
       cur.members=r.members; cur.classes=r.classes||[]; cur.rsvps=r.rsvps||{}; cur.arrived=r.arrived||{}; cur.sel={};
       if(cur.members.length===1) cur.sel[cur.members[0].key]=true;

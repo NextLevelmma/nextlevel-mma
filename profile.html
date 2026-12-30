@@ -164,6 +164,8 @@ details{font-size:.9375rem}summary{cursor:pointer;color:var(--muted);min-height:
       if(m.primary) t.appendChild(el('span','tag','Primary member'));
       if(m.approval==='pending') t.appendChild(el('span','tag warn','Waiting for approval'));
       if(m.minor) t.appendChild(el('span','tag','Under 18'));
+      if(m.payment_hold) t.appendChild(el('span','tag bad','Payment due \u00b7 can\u2019t check in until paid'));
+      else if(m.payment_due) t.appendChild(el('span','tag bad','Payment overdue'));
       c.appendChild(t);
       var dl=el('dl');
       function row(k,v){ dl.appendChild(el('dt','',k)); var d=el('dd'); if(typeof v==='string') d.textContent=v; else d.appendChild(v); dl.appendChild(d); }
@@ -226,22 +228,31 @@ details{font-size:.9375rem}summary{cursor:pointer;color:var(--muted);min-height:
       });
       var due=B.open.filter(function(b){return b.status==='Due'});
       if(due.length){
-        var total=due.reduce(function(s,b){return s+b.amount},0);
         var z=el('div','zelle');
         z.appendChild(el('b','','Pay with Zelle'));
+        // v28: choose whose bill(s) to pay; each person is paid separately.
+        var picks=el('div','actions'); picks.style.gap='.25rem';
+        if(due.length>1) picks.appendChild(el('div','phone-line','Choose what you are paying now:'));
+        due.forEach(function(b){ var lb=el('label','check'); var cb=el('input'); cb.type='checkbox'; cb.checked=true; cb.dataset.id=b.id; cb.style.flex='none';
+          lb.appendChild(cb); lb.appendChild(el('span','',(b.family?b.family+' \u00b7 ':'')+b.label+' \u00b7 '+money(b.amount)+(b.overdue?' (overdue)':''))); picks.appendChild(lb); if(due.length===1) lb.classList.add('hidden'); });
+        z.appendChild(picks);
+        function chosen(){ return due.filter(function(b){ var x=picks.querySelector('input[data-id="'+b.id+'"]'); return x&&x.checked; }); }
         if(B.zelle_qr&&(/^\/[\w\-\/.]+$/.test(B.zelle_qr)||/^https:\/\//.test(B.zelle_qr))){ var qi=el('img','qr'); qi.src=B.zelle_qr; qi.alt='Zelle QR code for '+B.zelle_name; z.appendChild(qi); z.appendChild(el('div','phone-line','Scan with your bank app, or send to:')); }
-        var l1=el('div','','Send '+money(total)+' to '); var zb=el('b','',B.zelle_to); l1.appendChild(zb); l1.appendChild(copyBtn(B.zelle_to)); z.appendChild(l1);
+        var l1=el('div',''), amt=el('span',''), zb=el('b','',B.zelle_to); l1.appendChild(document.createTextNode('Send ')); l1.appendChild(amt); l1.appendChild(document.createTextNode(' to ')); l1.appendChild(zb); l1.appendChild(copyBtn(B.zelle_to)); z.appendChild(l1);
         z.appendChild(el('div','','Name on Zelle: '+B.zelle_name));
-        var memo=B.memo+' '+due.map(function(b){return (b.family||'').split(' ')[0]}).filter(Boolean).join(' ');
-        var l3=el('div','','Memo: '+memo); l3.appendChild(copyBtn(memo)); z.appendChild(l3);
+        var l3=el('div',''), memoT=el('span',''), memoB=el('button','copy','Copy'); memoB.type='button'; l3.appendChild(document.createTextNode('Memo: ')); l3.appendChild(memoT); l3.appendChild(memoB); z.appendChild(l3);
+        function refresh(){ var ch=chosen(); amt.textContent=money(ch.reduce(function(s,b){return s+b.amount},0)); memoT.textContent=B.memo+' '+ch.map(function(b){return (b.family||'').split(' ')[0]}).filter(Boolean).join(' '); }
+        memoB.addEventListener('click',function(){ try{ navigator.clipboard.writeText(memoT.textContent); memoB.textContent='Copied'; setTimeout(function(){memoB.textContent='Copy'},1500);}catch(x){} });
+        picks.addEventListener('change',refresh); refresh();
         c.appendChild(z);
         var f=el('form','edit'); f.noValidate=true;
         f.innerHTML='<div class="field"><label>Zelle confirmation number <small>(required: from your bank app after you send)</small></label><input type="text" autocomplete="off" required minlength="4"></div><div class="error hidden" role="alert"></div><button type="submit" class="btn" style="font-size:1.35rem;min-height:56px">I sent it with Zelle</button>';
         var ref=f.querySelector('input'), fe=f.querySelector('.error'), sb=f.querySelector('button');
         f.addEventListener('submit',function(e){ e.preventDefault();
           if(ref.value.replace(/\s/g,'').length<4){ fe.textContent='Enter the Zelle confirmation number from your bank app.'; fe.classList.remove('hidden'); ref.focus(); return; }
+          var sel=chosen(); if(!sel.length){ fe.textContent='Choose at least one bill you are paying.'; fe.classList.remove('hidden'); return; }
           sb.disabled=true;
-          var jobs=due.map(function(b){ return api({action:'payment_report',phone:phone,pin:pin,id:b.id,reference:ref.value.trim()}); });
+          var jobs=sel.map(function(b){ return api({action:'payment_report',phone:phone,pin:pin,id:b.id,reference:ref.value.trim()}); });
           Promise.all(jobs).then(function(rs){ sb.disabled=false; var badr=rs.filter(function(x){return !x.ok&&x.error!=='not_due'})[0];
             if(badr){ fe.textContent=why(badr); fe.classList.remove('hidden'); if(badr.error==='locked') logout(); return; }
             load('Thanks! The club will confirm your payment and email a receipt.'); })

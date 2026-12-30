@@ -483,6 +483,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       tr.appendChild(td(m.program||'—'));
       var sc=el('td'); sc.appendChild(el('span','tag '+mState(m),mState(m))); if(m.from_trial) sc.appendChild(el('span','tag trial','from trial'));
       if(m.type) sc.appendChild(el('span','tag '+(m.tier==='Founding'||m.tier==='Supporter'?'fam':'std'),m.type+(admin()&&m.price!==undefined?(m.price===null?' (no price yet)':' $'+m.price):''))); if(m.primary) sc.appendChild(el('span','tag std','primary'));
+      if(m.payment_due) sc.appendChild(el('span','tag late','payment due'));
       if(admin()&&m.next_due){ sc.appendChild(el('br')); sc.appendChild(el('small','','next payment '+m.next_due)); } tr.appendChild(sc);
       tr.appendChild(waiverCell(m.waiver==='signed',m.waiver_note,{kind:'member',row:m.row,name:m.name,email:admin()?(m.email||''):undefined,phone:admin()?m.phone:''},m.waiver_link,m.name));
       tr.appendChild(td(m.joined));
