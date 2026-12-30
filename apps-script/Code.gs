@@ -1,5 +1,5 @@
 /**
- * Next Level MMA — registration, check-in, early check-in, trials, staff dashboard + website editor backend (Google Apps Script)  v27
+ * Next Level MMA — registration, check-in, early check-in, trials, staff dashboard + website editor backend (Google Apps Script)  v28
  * Lives in: NLMMA Members sheet > Extensions > Apps Script > Code.gs   (source of truth: GitHub apps-script/Code.gs)
  * To update: paste this file, Save, then Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy
  *            (keeps the same /exec URL).
@@ -48,6 +48,15 @@
  *   door check-in and early check-in are blocked for anyone without a signed waiver.
  *   A paper waiver counts too: type "Signed (paper) <date>" in that member's waiver cell.
  *   The waiver text lives in WAIVER_SECTIONS below. If you change it, also change WAIVER_VERSION.
+ * v28 (coach's plan schema). Run setup once after pasting. Replaces the v26 prices.
+ *   Plans per person: Founder Adult $70, Founder Junior $50, Standard Adult $129, Standard Youth $149 (Settings).
+ *   Under youth_age (16) = Junior/Youth price, set from date of birth; moves to the adult price at 16. No family discount.
+ *   Members pick Founder or Standard at sign-up (column tier); the admin can change it in /staff. Column E shows the plan.
+ *   Billing: every cycle_days (30) days per person from the day they are approved (column start_date); the current
+ *   founding members start 2027-01-01. Bills are per person; the first contract_months (6) payments are the contract,
+ *   then month to month. Paused/cancelled members are not billed. setup voids unpaid bills made with the old prices and
+ *   removes the old settings (price_primary, family_discount_pct, due_day, billing_start, contract_discount_pct).
+ *   The old 6-months-up-front contract offer is switched off; contract signing comes back for the 6-month monthly contract.
  * v27: settings are stored as text, so Sheets can't turn billing_start (2027-01) into a date; dates already converted are read back correctly.
  * v26 (Phase 2: pricing and manual payments). Run setup once after pasting.
  *   Settings (editable in /staff -> Payments): price_primary, family_discount_pct, due_day, grace_days, overdue_blocks_checkin,
@@ -113,7 +122,7 @@
 var MEMBERS = 'Members';
 var ATTENDANCE = 'Attendance';
 var MEMBER_HEADERS = ['phone', 'first_name', 'last_name', 'program', 'membership', 'parent_name', 'joined', 'active', 'notes',
-                      'status', 'pin_hash', 'email', 'emergency_contact', 'waiver', 'dob', 'membership_status', 'primary'];
+                      'status', 'pin_hash', 'email', 'emergency_contact', 'waiver', 'dob', 'membership_status', 'primary', 'tier', 'start_date'];
 var COL = {}; MEMBER_HEADERS.forEach(function (h, i) { COL[h] = i + 1; }); // 1-based column numbers
 var ATT_HEADERS = ['timestamp', 'date', 'time', 'phone', 'name', 'class', 'method', 'new_member', 'class_start'];
 var ATT_ADD_DAYS = 14; // coaches can add attendance for classes up to this many days back
@@ -221,7 +230,7 @@ function memo(key, fn) {
 }
 
 function doGet() {
-  return json({ ok: true, service: 'Next Level MMA check-in', version: 27 });
+  return json({ ok: true, service: 'Next Level MMA check-in', version: 28 });
 }
 
 /* ---------- actions ---------- */
@@ -468,7 +477,7 @@ function register(req) {
     newRow = [
       "'" + phone, first, last, clean(req.program, 60) || PROGRAM, '', clean(req.parent, 60), today, true, 'Registered online',
       'Pending', hash, email, emergency, 'Accepted ' + Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd h:mm a'),
-      dob ? "'" + dob : '', 'Active', ''
+      dob ? "'" + dob : '', 'Active', '', String(req.tier || '').toLowerCase() === 'founder' ? 'Founder' : 'Standard', ''
     ];
     var fromTrial = false;
     try { fromTrial = markTrialJoined(phone, email); } catch (e) {}
@@ -1235,7 +1244,8 @@ function staff(req) {
               from_trial: String(o.notes || '').indexOf('from trial') > -1,
               waiver: waiverOk(o, true) ? 'signed' : '', waiver_note: /^signed/i.test(String(o.waiver || '')) ? String(o.waiver) : '',
               minor: !!String(o.parent_name || '').trim(),
-              mstatus: mstatusOf(o), type: String(o.membership || ''), primary: isTrue(o.primary) };
+              mstatus: mstatusOf(o), type: planOf(o).name, price: planOf(o).price, tier: tierOf(o), primary: isTrue(o.primary),
+              start: startOf(o), next_due: billable(o) ? nextDueFor(startOf(o), todayStr()) : '' };
     var oAge = ageOf(o.dob);
     if (oAge !== null) m.minor = oAge < 18;
     if (admin) {
@@ -1449,6 +1459,8 @@ function staffAction(req) {
       if (STATUSES.indexOf(String(req.status)) < 0) return { ok: false, error: 'bad_value' };
       if (!admin && (statusOf(mo) !== 'pending' || req.status === 'Pending')) return { ok: false, error: 'admin_only' };
       msh.getRange(mrow, COL.status).setValue(String(req.status));
+      // v28: the 30-day cycle starts the day a member is approved
+      if (String(req.status) === 'Approved' && !startOf(mo)) msh.getRange(mrow, COL.start_date).setValue("'" + todayStr());
       if (statusOf(mo) !== String(req.status).toLowerCase()) logChange(auth.role, 'approval', fullName(mo), (String(mo.status || '') || 'Approved') + ' -> ' + req.status);
       mo._row = mrow;
       syncFamily(normPhone(mo.phone), auth.role); // a rejected person leaves the family count
@@ -1551,6 +1563,20 @@ function staffAction(req) {
       var av = ash.getRange(arow, 1, 1, MEMBER_HEADERS.length).getValues()[0], ao = { _row: arow };
       MEMBER_HEADERS.forEach(function (h, j) { ao[h] = av[j]; });
       setMembershipStatus(ao, req.active ? 'Active' : 'Paused', auth.role);
+      return { ok: true };
+    }
+    if (op === 'member_tier') {
+      var tsh2 = sheet(MEMBERS, MEMBER_HEADERS), trow2 = Number(req.row);
+      if (!(trow2 >= 2 && trow2 <= tsh2.getLastRow())) return { ok: false, error: 'changed' };
+      var tv2 = tsh2.getRange(trow2, 1, 1, MEMBER_HEADERS.length).getValues()[0], to2 = { _row: trow2 };
+      MEMBER_HEADERS.forEach(function (h, j) { to2[h] = tv2[j]; });
+      if (fullName(to2) !== String(req.name || '') || normPhone(to2.phone) !== String(req.key || '')) return { ok: false, error: 'changed' };
+      if (['Founder', 'Standard'].indexOf(String(req.value)) < 0) return { ok: false, error: 'bad_value' };
+      if (tierOf(to2) !== String(req.value)) {
+        tsh2.getRange(trow2, COL.tier).setValue(String(req.value));
+        logChange(auth.role, 'plan', fullName(to2), tierOf(to2) + ' -> ' + req.value + ' (from the next bill)');
+        syncFamily(normPhone(to2.phone), auth.role);
+      }
       return { ok: true };
     }
     if (op === 'member_mstatus') {
@@ -2192,11 +2218,11 @@ function syncFamily(phone, who) {
   if (!fam.length) return null;
   var sh = sheet(MEMBERS, MEMBER_HEADERS);
   var live = fam.filter(function (m) { return statusOf(m) !== 'rejected' && mstatusOf(m) !== 'Cancelled'; });
-  var type = live.length >= 2 ? 'Family' : 'Standard';
+  var type = live.length >= 2 ? 'Family' : 'Individual';
   var prev = fam.filter(function (m) { return isTrue(m.primary); })[0] || null;
   var next = (prev && live.indexOf(prev) > -1 && isAdult(prev)) ? prev : (live.filter(isAdult)[0] || null);
   fam.forEach(function (m) {
-    var wantType = live.indexOf(m) > -1 ? type : String(m.membership || '');
+    var wantType = planOf(m).name; // v28: column E shows the member's plan
     if (String(m.membership || '') !== wantType) sh.getRange(m._row, COL.membership).setValue(wantType);
     var wantP = m === next;
     if (isTrue(m.primary) !== wantP) sh.getRange(m._row, COL.primary).setValue(wantP ? 'TRUE' : '');
@@ -2275,16 +2301,18 @@ function profile(req) {
   var att = attendanceFor(phone);
   var people = family.filter(function (m) { return statusOf(m) !== 'rejected'; });
   var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
-  var bill = familyBilling(phone), charges = familyCharges(phone), offer = contractOffer(phone);
+  var bill = familyBilling(phone), charges = familyCharges(phone);
   var billing = { owed: bill.owed, overdue: bill.overdue, open: bill.open, history: bill.history, contract: bill.contract,
                   monthly: charges.total, lines: charges.lines, zelle_to: paySetting('zelle_to'), zelle_name: paySetting('zelle_name'),
-                  due_day: payNum('due_day', 1, 28), grace_days: payNum('grace_days', 0, 60), billing_start: paySetting('billing_start'),
-                  offer: payOn('contract_enabled') && !bill.contract && offer.lines.length ? offer : null, memo: 'NLMMA ' + phone.slice(-4) };
+                  grace_days: payNum('grace_days', 0, 60),
+                  offer: null, memo: 'NLMMA ' + phone.slice(-4), cycle_days: cycleDays() };
   return { ok: true, found: true, phone: prettyPhone(phone), billing: billing, members: people.map(function (m) {
     var em = splitEmergency(m.emergency_contact), a = att[nameKey(fullName(m))] || { count: 0, recent: [] }, age = ageOf(m.dob);
     var signed = waiverOk(m, true);
     return {
-      key: memberKey(m.first_name, m.last_name), name: fullName(m), type: String(m.membership || '') || 'Standard',
+      key: memberKey(m.first_name, m.last_name), name: fullName(m), first: String(m.first_name || ''), last: String(m.last_name || ''),
+      type: planOf(m).name, price: planOf(m).price, start: startOf(m), next_due: billable(m) ? nextDueFor(startOf(m), todayStr()) : '',
+      contract: contractInfo(startOf(m), todayStr()),
       status: mstatusOf(m), approval: statusOf(m), primary: isTrue(m.primary),
       joined: m.joined instanceof Date ? Utilities.formatDate(m.joined, tz, 'yyyy-MM-dd') : String(m.joined || ''),
       dob: dobText(m.dob), minor: age === null ? !!String(m.parent_name || '').trim() : age < 18, parent: String(m.parent_name || ''),
@@ -2492,6 +2520,8 @@ function setup() {
   ScriptApp.newTrigger('nightlyBackup').timeBased().everyDays(1).atHour(2).create();
   // v26: payment settings, Payments + Contracts tabs, Contracts folder, daily billing at 6 AM
   setupPaymentsV26();
+  // v28: coach's plan schema
+  setupPlansV28();
 
   MailApp.getRemainingDailyQuota(); // triggers the email permission prompt now
 }
@@ -2547,24 +2577,25 @@ var CONTRACT_FOLDER_NAME = 'Contracts';
 var CONTRACT_VERSION = '2026-12-draft1';
 // key, default, note. All editable in /staff -> Payments -> Settings (admin) or the Settings tab.
 var PAY_SETTINGS = [
-  ['price_primary', '70', 'Monthly price for the primary member (USD).'],
-  ['family_discount_pct', '20', 'Discount for each other family member, in percent.'],
-  ['due_day', '1', 'Day of the month payments are due (1-28).'],
+  ['price_founder_adult', '70', 'Founder Adult membership, per payment (USD).'],
+  ['price_founder_junior', '50', 'Founder Junior membership (under youth_age), per payment (USD).'],
+  ['price_standard_adult', '129', 'Standard Adult membership, per payment (USD).'],
+  ['price_standard_youth', '149', 'Standard Youth membership (under youth_age), per payment (USD).'],
+  ['youth_age', '16', 'Members younger than this pay the Junior / Youth price.'],
+  ['cycle_days', '30', 'Days between payments. Each member pays on their own date, starting the day they are approved.'],
   ['grace_days', '3', 'Days after the due date before an unpaid bill counts as overdue.'],
   ['overdue_blocks_checkin', 'FALSE', 'TRUE = families with an overdue bill cannot check in. FALSE = only flagged.'],
   ['zelle_to', 'admin@nextlevel-mma.com', 'Zelle email or phone members send payments to.'],
   ['zelle_name', 'Next Level MMA LLC', 'Name members see on Zelle for that account.'],
-  ['contract_months', '6', 'Length of the up-front contract, in months.'],
-  ['contract_discount_pct', '10', 'Discount for paying the contract up front, in percent.'],
-  ['contract_enabled', 'FALSE', 'TRUE = members can sign and pay the contract from their profile. Turn on after the coach approves the contract text.'],
-  ['billing_start', '2027-01', 'First month bills are created (yyyy-MM).']
+  ['contract_months', '6', 'Contract length in payments; after that the membership is month to month.'],
+  ['contract_enabled', 'FALSE', 'Online contract signing (being updated for the 6-month monthly contract; keep FALSE for now).']
 ];
 
 function paySetting(key) {
   var raw = settingValue(key);
   if (raw instanceof Date) {
-    // Sheets turns "2027-01" into a date; read it back as text.
-    raw = Utilities.formatDate(raw, SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone(), key === 'billing_start' ? 'yyyy-MM' : 'yyyy-MM-dd');
+    // Sheets turns date-like text into a date; read it back as text.
+    raw = Utilities.formatDate(raw, SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone(), 'yyyy-MM-dd');
   }
   var v = String(raw === undefined || raw === null ? '' : raw).trim();
   if (v !== '') return v;
@@ -2597,16 +2628,61 @@ function cellText(v) {
   return String(v === null || v === undefined ? '' : v);
 }
 
-/** Who on this phone is billed, and how much: the primary pays full price, everyone else gets the family discount. */
+/* ---------- v28: plans and 30-day cycles ---------- */
+var OLD_PAY_SETTINGS = ['price_primary', 'family_discount_pct', 'due_day', 'billing_start', 'contract_discount_pct'];
+var FOUNDERS_START = '2027-01-01';
+
+function addDays(ds, n) { return new Date(Date.parse(ds + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10); }
+function shortDate(ds) {
+  var m = String(ds || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(m[2]) - 1] + ' ' + Number(m[3]) + ', ' + m[1] : String(ds || '');
+}
+/** Age in whole years on a given day (yyyy-MM-dd), or null without a date of birth. */
+function ageAt(dob, on) {
+  var t = dobText(dob);
+  if (!t) return null;
+  var p = t.split('-').map(Number), d = String(on).split('-').map(Number);
+  return d[0] - p[0] - ((d[1] < p[1] || (d[1] === p[1] && d[2] < p[2])) ? 1 : 0);
+}
+function tierOf(m) { return String(m.tier || '').trim().toLowerCase() === 'founder' ? 'Founder' : 'Standard'; }
+/** The member's plan and price on a given day: Founder/Standard + Adult or Junior/Youth (under youth_age). */
+function planOf(m, on) {
+  var a = ageAt(m.dob, on || todayStr()), lim = payNum('youth_age', 1, 30);
+  var young = a === null ? !!String(m.parent_name || '').trim() : a < lim;
+  var tier = tierOf(m);
+  var name = tier === 'Founder' ? (young ? 'Founder Junior' : 'Founder Adult') : (young ? 'Standard Youth' : 'Standard Adult');
+  var key = { 'Founder Adult': 'price_founder_adult', 'Founder Junior': 'price_founder_junior', 'Standard Adult': 'price_standard_adult', 'Standard Youth': 'price_standard_youth' }[name];
+  return { tier: tier, name: name, price: payNum(key, 0, 100000), young: young };
+}
+function cycleDays() { return payNum('cycle_days', 7, 62); }
+function startOf(m) { var t = dobText(m.start_date); return t || ''; }
+/** Start of the cycle that contains `today`, or '' when billing hasn't started for this member. */
+function cycleStartFor(start, today) {
+  if (!start || today < start) return '';
+  var cd = cycleDays();
+  return addDays(start, Math.floor(daysBetween(start, today) / cd) * cd);
+}
+function nextDueFor(start, today) {
+  if (!start) return '';
+  if (today < start) return start;
+  return addDays(cycleStartFor(start, today), cycleDays());
+}
+/** Contract info for a member: payment number of the current cycle, contract end, month to month after. */
+function contractInfo(start, on) {
+  if (!start) return null;
+  var cd = cycleDays(), months = payNum('contract_months', 0, 24);
+  var n = on < start ? 0 : Math.floor(daysBetween(start, on) / cd) + 1;
+  var end = addDays(start, cd * months - 1);
+  return { payment: n, months: months, ends: end, monthToMonth: months === 0 || n > months };
+}
+function billable(m) { return statusOf(m) === 'approved' && mstatusOf(m) === 'Active'; }
+
+/** Per-person charges on this phone: plan, price, next payment date. */
 function familyCharges(phone) {
-  var fam = findMembers(phone);
-  var billable = fam.filter(function (m) { return statusOf(m) === 'approved' && mstatusOf(m) === 'Active'; });
-  if (!billable.length) return { lines: [], total: 0, names: '' };
-  var full = payNum('price_primary', 0, 100000), disc = payNum('family_discount_pct', 0, 100);
-  var payer = billable.filter(function (m) { return isTrue(m.primary); })[0] || billable.filter(isAdult)[0] || billable[0];
-  var lines = billable.map(function (m) {
-    var amt = m === payer ? full : round2(full * (1 - disc / 100));
-    return { name: fullName(m), amount: amt, primary: m === payer };
+  var today = todayStr();
+  var lines = findMembers(phone).filter(billable).map(function (m) {
+    var pl = planOf(m, today), st = startOf(m), ci = contractInfo(st, today);
+    return { name: fullName(m), plan: pl.name, amount: pl.price, start: st, next_due: nextDueFor(st, today), contract: ci, primary: isTrue(m.primary) };
   });
   lines.sort(function (a, b) { return (b.primary ? 1 : 0) - (a.primary ? 1 : 0); });
   var total = round2(lines.reduce(function (s, l) { return s + l.amount; }, 0));
@@ -2628,7 +2704,7 @@ function billView(b, today) {
   var grace = payNum('grace_days', 0, 60);
   var late = b.status === 'Due' && b.due_date ? daysBetween(b.due_date, today) : 0;
   return {
-    id: b.id, period: b.period, label: b.kind === 'contract' && b.covers_from ? 'Contract ' + periodLabel(b.covers_from) + ' to ' + periodLabel(b.covers_to) : periodLabel(b.period),
+    id: b.id, period: b.period, label: b.kind === 'cycle' ? shortDate(b.covers_from).replace(/, \d{4}$/, '') + ' to ' + shortDate(b.covers_to) : (b.kind === 'contract' && b.covers_from ? 'Contract ' + periodLabel(b.covers_from) + ' to ' + periodLabel(b.covers_to) : periodLabel(b.period)),
     kind: b.kind, description: b.description, amount: b.amount, due_date: b.due_date, status: b.status, method: b.method,
     reference: b.reference, reported_at: b.reported_at, paid_at: b.paid_at, paid_by: b.paid_by, receipt: b.receipt,
     covers_from: b.covers_from, covers_to: b.covers_to, family: b.family, phone: b.phone,
@@ -2658,31 +2734,36 @@ function familyBilling(phone) {
   };
 }
 
-/** Creates this month's bill for every family with an active, approved member (skips paused/cancelled, contracts, duplicates). */
+/**
+ * v28: creates the bill for every member whose 30-day cycle has started and isn't billed yet.
+ * One bill per person per cycle, priced by their plan on the cycle's first day. Paused, cancelled, pending and
+ * rejected members are not billed. Runs every morning at 6 AM (and from /staff -> Payments -> Create due bills now).
+ */
 function runBilling() {
-  var today = todayStr(), period = periodOf(today), start = paySetting('billing_start');
-  if (/^\d{4}-\d{2}$/.test(start) && period < start) return { ok: true, created: 0, period: period, note: 'Billing starts ' + periodLabel(start) };
+  var today = todayStr();
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    var bills = payRows(), sh = sheet(PAYMENTS, PAY_HEADERS);
-    var mrows = sheet(MEMBERS, MEMBER_HEADERS).getDataRange().getValues(), phones = {};
-    for (var i = 1; i < mrows.length; i++) { var p = normPhone(mrows[i][0]); if (p.length === 10 && String(mrows[i][1] || '').trim()) phones[p] = true; }
-    var rows = [], made = [];
-    Object.keys(phones).forEach(function (phone) {
-      if (bills.some(function (b) { return b.phone === phone && b.kind === 'monthly' && b.period === period && b.status !== 'Void'; })) return;
-      if (contractCovers(bills, phone, period)) return;
-      var ch = familyCharges(phone);
-      if (!ch.lines.length || ch.total <= 0) return;
-      var id = 'B' + period.replace('-', '') + '-' + phone.slice(-4) + '-' + Utilities.getUuid().slice(0, 4);
-      rows.push([id, new Date(), "'" + phone, ch.names, "'" + period, 'monthly',
-                 ch.lines.map(function (l) { return l.name + ' ' + money(l.amount); }).join('; '),
-                 ch.total, "'" + dueDateFor(period), 'Due', '', '', '', '', '', '', '', '']);
-      made.push(ch.names + ' ' + money(ch.total));
-    });
+    var bills = payRows(), sh = sheet(PAYMENTS, PAY_HEADERS), cd = cycleDays();
+    var mrows = sheet(MEMBERS, MEMBER_HEADERS).getDataRange().getValues();
+    var rows = [], made = [], waiting = 0;
+    for (var i = 1; i < mrows.length; i++) {
+      var m = {}; MEMBER_HEADERS.forEach(function (h, k) { m[h] = mrows[i][k]; });
+      var phone = normPhone(m.phone);
+      if (phone.length !== 10 || !String(m.first_name || '').trim() || !billable(m)) continue;
+      var st = startOf(m), cs = cycleStartFor(st, today);
+      if (!cs) { if (st) waiting++; continue; }
+      var name = fullName(m);
+      if (bills.some(function (b) { return b.phone === phone && b.kind === 'cycle' && b.family === name && b.period === cs && b.status !== 'Void'; })) continue;
+      var pl = planOf(m, cs), ci = contractInfo(st, cs);
+      var what = pl.name + (ci && !ci.monthToMonth ? ' \u00b7 contract payment ' + ci.payment + ' of ' + ci.months : ' \u00b7 month to month');
+      var id = 'B' + cs.replace(/-/g, '') + '-' + phone.slice(-4) + '-' + Utilities.getUuid().slice(0, 4);
+      rows.push([id, new Date(), "'" + phone, name, "'" + cs, 'cycle', what, pl.price, "'" + cs, 'Due', '', '', '', '', '', '', "'" + cs, "'" + addDays(cs, cd - 1)]);
+      made.push(name + ' ' + money(pl.price));
+    }
     if (rows.length) sh.getRange(sh.getLastRow() + 1, 1, rows.length, PAY_HEADERS.length).setValues(rows);
-    if (rows.length) logChange('system', 'bills_created', '', periodLabel(period) + ': ' + rows.length + ' bills');
-    return { ok: true, created: rows.length, period: period, bills: made };
+    if (rows.length) logChange('system', 'bills_created', '', rows.length + ' bills: ' + made.join(', '));
+    return { ok: true, created: rows.length, bills: made, note: rows.length ? '' : (waiting ? 'No bills due yet. Founding members start ' + shortDate(FOUNDERS_START) + '.' : 'No bills due today.') };
   } finally {
     lock.releaseLock();
   }
@@ -2790,6 +2871,8 @@ function contractText() {
 
 /** { phone, pin, signer, agree: true, esign: true, version, ua } — sign the up-front contract; creates its bill. */
 function contractSign(req) {
+  // v28: the up-front contract is cancelled; the 6-month monthly contract signing comes in the next update.
+  return { ok: false, error: 'contract_off' };
   if (!rateOk('cs', 30, 3600)) return { ok: false, error: 'busy' };
   if (!payOn('contract_enabled')) return { ok: false, error: 'contract_off' };
   if (String(req.version || '') !== CONTRACT_VERSION) return { ok: false, error: 'old_version' };
@@ -2875,15 +2958,13 @@ function paySettingsView() {
 /** Validates one payment setting from /staff. Returns the cleaned value or null. */
 function cleanPaySetting(key, v) {
   v = String(v === undefined || v === null ? '' : v).trim();
-  if (key === 'price_primary') return /^\d+(\.\d{1,2})?$/.test(v) && Number(v) <= 100000 ? v : null;
-  if (key === 'family_discount_pct' || key === 'contract_discount_pct') return /^\d+(\.\d+)?$/.test(v) && Number(v) <= 100 ? v : null;
-  if (key === 'due_day') return /^\d+$/.test(v) && Number(v) >= 1 && Number(v) <= 28 ? v : null;
+  if (/^price_/.test(key)) return /^\d+(\.\d{1,2})?$/.test(v) && Number(v) <= 100000 ? v : null;
+  if (key === 'youth_age') return /^\d+$/.test(v) && Number(v) >= 1 && Number(v) <= 30 ? v : null;
+  if (key === 'cycle_days') return /^\d+$/.test(v) && Number(v) >= 7 && Number(v) <= 62 ? v : null;
   if (key === 'grace_days') return /^\d+$/.test(v) && Number(v) <= 60 ? v : null;
-  if (key === 'contract_months') return /^\d+$/.test(v) && Number(v) >= 1 && Number(v) <= 24 ? v : null;
+  if (key === 'contract_months') return /^\d+$/.test(v) && Number(v) <= 24 ? v : null;
   if (key === 'overdue_blocks_checkin' || key === 'contract_enabled') return /^(true|false)$/i.test(v) ? v.toUpperCase() : null;
-  if (key === 'zelle_to') return v && v.length <= 100 ? clean(v, 100) : null;
-  if (key === 'zelle_name') return v && v.length <= 100 ? clean(v, 100) : null;
-  if (key === 'billing_start') return /^\d{4}-(0[1-9]|1[0-2])$/.test(v) ? v : null;
+  if (key === 'zelle_to' || key === 'zelle_name') return v && v.length <= 100 ? clean(v, 100) : null;
   return null;
 }
 
@@ -2911,4 +2992,38 @@ function setupPaymentsV26() {
   contractFolder();
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'runBilling') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('runBilling').timeBased().everyDays(1).atHour(6).create();
+}
+
+
+/** v28: founders, start dates, plan names, old settings and old-price bills. Safe to run again. */
+function setupPlansV28() {
+  var st = sheet(SETTINGS, SETTINGS_HEADERS), rows = st.getDataRange().getValues();
+  for (var r = rows.length - 1; r >= 1; r--) if (OLD_PAY_SETTINGS.indexOf(String(rows[r][0]).trim()) > -1) st.deleteRow(r + 1);
+  if (_MEMO) delete _MEMO.settings;
+  PAY_SETTINGS.forEach(function (x) { if (!hasSetting(x[0])) st.appendRow([x[0], "'" + x[1], x[2]]); });
+  setSettingValue('contract_enabled', 'FALSE');
+  if (_MEMO) delete _MEMO.settings;
+
+  var sh = sheet(MEMBERS, MEMBER_HEADERS), last = sh.getLastRow(), phones = {};
+  sh.getRange(1, COL.start_date, sh.getMaxRows(), 1).setNumberFormat('@');
+  sh.getRange(2, COL.tier, sh.getMaxRows() - 1, 1).setDataValidation(
+    SpreadsheetApp.newDataValidation().requireValueInList(['Founder', 'Standard'], true).setAllowInvalid(false).build());
+  if (last >= 2) {
+    var vals = sh.getRange(2, 1, last - 1, MEMBER_HEADERS.length).getValues();
+    vals.forEach(function (v, i) {
+      if (!String(v[1] || '').trim()) return;
+      var m = {}; MEMBER_HEADERS.forEach(function (h, k) { m[h] = v[k]; });
+      if (!String(m.tier || '').trim()) sh.getRange(i + 2, COL.tier).setValue('Founder');           // current members = founders
+      if (statusOf(m) === 'approved' && !startOf(m)) sh.getRange(i + 2, COL.start_date).setValue("'" + FOUNDERS_START);
+      phones[normPhone(m.phone)] = true;
+    });
+  }
+  Object.keys(phones).forEach(function (p) { if (p.length === 10) syncFamily(p, 'setup'); });
+
+  // Unpaid bills made with the old prices are voided.
+  var ps = sheet(PAYMENTS, PAY_HEADERS), voided = 0;
+  payRows().forEach(function (b) {
+    if (b.kind !== 'cycle' && (b.status === 'Due' || b.status === 'Reported')) { ps.getRange(b._row, PC.status).setValue('Void'); voided++; }
+  });
+  if (voided) logChange('setup', 'bills_voided', '', voided + ' unpaid bills with the old prices voided');
 }

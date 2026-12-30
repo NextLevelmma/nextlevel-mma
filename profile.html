@@ -151,13 +151,14 @@ details{font-size:.9375rem}summary{cursor:pointer;color:var(--muted);min-height:
 
   function render(r){
     $('p-phone').textContent='Phone '+r.phone;
-    $('p-title').textContent=r.members.length>1?'Your family':'Your profile';
+    var head=r.members.filter(function(m){return m.primary})[0]||r.members[0];
+    $('p-title').textContent=head?(head.last+' '+(head.first||'').charAt(0)+'.'):'Your profile';
     var list=$('p-list'); list.innerHTML='';
     r.members.forEach(function(m){
       var c=el('article','member'+(m.status!=='Active'||m.approval!=='approved'?' off':''));
       c.appendChild(el('h2','',m.name));
       var t=el('div','tags');
-      t.appendChild(el('span','tag acc',m.type+' membership'));
+      t.appendChild(el('span','tag acc',m.type+' \u00b7 '+money(m.price)));
       t.appendChild(el('span','tag '+(ST[m.status]||''),m.status));
       if(m.primary) t.appendChild(el('span','tag','Primary member'));
       if(m.approval==='pending') t.appendChild(el('span','tag warn','Waiting for approval'));
@@ -166,6 +167,8 @@ details{font-size:.9375rem}summary{cursor:pointer;color:var(--muted);min-height:
       var dl=el('dl');
       function row(k,v){ dl.appendChild(el('dt','',k)); var d=el('dd'); if(typeof v==='string') d.textContent=v; else d.appendChild(v); dl.appendChild(d); }
       row('Joined',fmtDate(m.joined));
+      if(m.next_due) row('Next payment',fmtDate(m.next_due)+' \u00b7 '+money(m.price));
+      if(m.contract&&m.status==='Active'&&m.approval==='approved') row('Contract',m.contract.monthToMonth?'Month to month':(m.contract.payment?'Payment '+m.contract.payment+' of '+m.contract.months:'Starts '+fmtDate(m.start))+', then month to month (ends '+fmtDate(m.contract.ends)+')');
       if(m.dob) row('Date of birth',fmtDate(m.dob));
       if(m.minor&&m.parent) row('Parent / guardian',m.parent);
       if(m.waiver==='signed') row('Waiver',(m.waiver_note||'Signed').replace(/^signed/i,'Signed'));
@@ -215,7 +218,7 @@ details{font-size:.9375rem}summary{cursor:pointer;color:var(--muted);min-height:
       c.appendChild(el('div','amount',money(B.owed)));
       B.open.forEach(function(b){
         var row=el('div','');
-        row.appendChild(el('div','',b.label+': '+money(b.amount)+(b.status==='Reported'?' \u00b7 waiting for the club to confirm':(b.due_date?' \u00b7 due '+fmtDate(b.due_date):'')+(b.overdue?' ('+b.days_late+' days late)':''))));
+        row.appendChild(el('div','',(b.kind==='cycle'&&b.family?b.family.split(' ')[0]+' \u00b7 ':'')+b.label+': '+money(b.amount)+(b.status==='Reported'?' \u00b7 waiting for the club to confirm':(b.due_date?' \u00b7 due '+fmtDate(b.due_date):'')+(b.overdue?' ('+b.days_late+' days late)':''))));
         if(b.description) row.appendChild(el('div','phone-line',b.description));
         c.appendChild(row);
       });
@@ -226,7 +229,7 @@ details{font-size:.9375rem}summary{cursor:pointer;color:var(--muted);min-height:
         z.appendChild(el('b','','Pay with Zelle'));
         var l1=el('div','','Send '+money(total)+' to '); var zb=el('b','',B.zelle_to); l1.appendChild(zb); l1.appendChild(copyBtn(B.zelle_to)); z.appendChild(l1);
         z.appendChild(el('div','','Name on Zelle: '+B.zelle_name));
-        var memo=B.memo+' '+due.map(function(b){return b.label}).join(', ');
+        var memo=B.memo+' '+due.map(function(b){return (b.family||'').split(' ')[0]}).filter(Boolean).join(' ');
         var l3=el('div','','Memo: '+memo); l3.appendChild(copyBtn(memo)); z.appendChild(l3);
         c.appendChild(z);
         var f=el('form','edit'); f.noValidate=true;
@@ -246,7 +249,7 @@ details{font-size:.9375rem}summary{cursor:pointer;color:var(--muted);min-height:
       if(B.contract&&B.contract.status==='Paid') c.appendChild(el('div','','Your '+B.contract.label.replace(/^Contract /,'contract (')+') is paid.'));
     }
     if(B.monthly>0){
-      c.appendChild(el('div','phone-line','Monthly: '+money(B.monthly)+' ('+B.lines.map(function(l){return l.name.split(' ')[0]+' '+money(l.amount)}).join(', ')+'), due on the '+ordinal(B.due_day)+' of each month.'));
+      c.appendChild(el('div','phone-line','Every '+(B.cycle_days||30)+' days: '+B.lines.map(function(l){return l.name.split(' ')[0]+' '+money(l.amount)+' ('+l.plan+(l.next_due?', next '+fmtDate(l.next_due):'')+')'}).join('; ')+'.'));
     }
     if(B.history.length){
       var det=el('details'); det.appendChild(el('summary','','Payment history \u25be'));

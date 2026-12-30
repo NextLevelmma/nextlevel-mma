@@ -81,6 +81,12 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
           <div class="field"><label for="r-last">Last name</label><input type="text" id="r-last" autocomplete="family-name" required></div>
         </div>
         <div class="field"><label for="r-dob">Date of birth</label><input type="date" id="r-dob" required></div>
+        <fieldset class="field" id="r-plan" style="border:1px solid #3A3835;padding:.875rem 1rem;margin:0">
+          <legend style="font-weight:700;font-size:.875rem;padding:0 .375rem">Membership</legend>
+          <label class="check" style="align-items:flex-start"><input type="radio" name="r-tier" value="Standard" checked style="margin-top:.2rem;flex:none"> <span><b id="r-std-name">Standard</b> <span id="r-std-price"></span><br><small>Regular membership.</small></span></label>
+          <label class="check" style="align-items:flex-start"><input type="radio" name="r-tier" value="Founder" style="margin-top:.2rem;flex:none"> <span><b id="r-fdr-name">Founder</b> <span id="r-fdr-price"></span><br><small>For members who help build the school: a say in how it develops now, and more benefits to come. Details on our website.</small></span></label>
+          <small style="color:var(--dim)">Billed every 30 days from the day you're approved. 6-month contract, then month to month. Under 16 pays the Junior / Youth price.</small>
+        </fieldset>
         <div class="field"><label for="r-phone">Phone <small>(a family can share one number)</small></label><input type="tel" id="r-phone" autocomplete="tel" inputmode="tel" placeholder="(555) 555-5555" required></div>
         <div class="field"><label for="r-email">Email <small>(preferred, optional)</small></label><input type="email" id="r-email" autocomplete="email"></div>
         <div class="field"><label for="r-parent">Parent / guardian name <small id="r-parent-note">(under 18 only)</small></label><input type="text" id="r-parent"></div>
@@ -176,13 +182,16 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
   function ageFrom(v){ var m=String(v||'').match(/^(\d{4})-(\d{2})-(\d{2})$/); if(!m) return null;
     var t=new Date(), a=t.getFullYear()-Number(m[1]); if(t.getMonth()+1<Number(m[2])||(t.getMonth()+1===Number(m[2])&&t.getDate()<Number(m[3]))) a--; return a; }
   (function(){ var t=new Date(); $('r-dob').max=t.getFullYear()+'-'+('0'+(t.getMonth()+1)).slice(-2)+'-'+('0'+t.getDate()).slice(-2);
-    function upd(){ var a=ageFrom($('r-dob').value), minor=a!==null&&a<18; $('r-parent-note').textContent=minor?'(required: under 18)':'(under 18 only)'; $('r-parent').required=minor; }
+    function upd(){ var a=ageFrom($('r-dob').value), minor=a!==null&&a<18; $('r-parent-note').textContent=minor?'(required: under 18)':'(under 18 only)'; $('r-parent').required=minor;
+      var young=a!==null&&a<16; $('r-std-name').textContent=young?'Standard Youth':'Standard Adult'; $('r-fdr-name').textContent=young?'Founder Junior':'Founder Adult';
+      $('r-std-price').textContent=young?'\u00b7 $149 / 30 days':'\u00b7 $129 / 30 days'; $('r-fdr-price').textContent=young?'\u00b7 $50 / 30 days':'\u00b7 $70 / 30 days'; }
+    upd();
     $('r-dob').addEventListener('change',upd); $('r-dob').addEventListener('input',upd); })();
   $('reg-form').addEventListener('submit',function(e){
     e.preventDefault();
     var btn=$('btn-reg'); if(btn.disabled||$('r-hp').value) return; err();
     var d={action:'register',phone:digits($('r-phone').value),pin:$('r-pin').value,first:$('r-first').value.trim(),last:$('r-last').value.trim(),
-           email:$('r-email').value.trim(),dob:$('r-dob').value,program:PROGRAM,parent:$('r-parent').value.trim(),em_name:$('r-emname').value.trim(),em_phone:digits($('r-emphone').value),emergency:($('r-emname').value.trim()+', '+$('r-emphone').value.trim()).replace(/^, |, $/,''),waiver:$('r-waiver').checked};
+           email:$('r-email').value.trim(),dob:$('r-dob').value,tier:(document.querySelector('input[name=r-tier]:checked')||{}).value||'Standard',program:PROGRAM,parent:$('r-parent').value.trim(),em_name:$('r-emname').value.trim(),em_phone:digits($('r-emphone').value),emergency:($('r-emname').value.trim()+', '+$('r-emphone').value.trim()).replace(/^, |, $/,''),waiver:$('r-waiver').checked};
     if(!d.first||!d.last) return err(ERR.missing_name);
     var ag=ageFrom(d.dob); if(ag===null||ag<2||ag>110) return err(ERR.bad_dob);
     if(ag<18&&!d.parent) return err(ERR.missing_parent);

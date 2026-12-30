@@ -255,11 +255,11 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     <div class="pane hidden" id="p-payments">
       <div class="stats" id="py-stats"></div>
       <div class="bar" style="margin-top:.75rem">
-        <button type="button" class="btn secondary" id="py-run" style="flex:0 0 auto;min-height:48px;font-size:1.05rem;padding:0 1rem">Create this month&rsquo;s bills</button>
+        <button type="button" class="btn secondary" id="py-run" style="flex:0 0 auto;min-height:48px;font-size:1.05rem;padding:0 1rem">Create due bills now</button>
         <button type="button" class="btn secondary" id="py-set-open" style="flex:0 0 auto;min-height:48px;font-size:1.05rem;padding:0 1rem">Prices and settings</button>
         <a class="link-btn hidden" id="py-contracts" target="_blank" rel="noopener">Signed contracts (Drive) &nearr;</a>
       </div>
-      <p class="sub" style="font-size:.8125rem" id="py-note">Bills are created by themselves at 6 AM on the 1st for every family with an active, approved member. Paused and cancelled members are not billed.</p>
+      <p class="sub" style="font-size:.8125rem" id="py-note">Each member is billed every 30 days from the day they were approved (founding members from Jan 1, 2027), at 6 AM. Paused and cancelled members are not billed.</p>
       <div class="addatt hidden" id="py-set">
         <h3>Prices and payment settings</h3>
         <p class="sub" style="font-size:.875rem">Changes apply to new bills. Bills already created keep their amount.</p>
@@ -481,7 +481,8 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       tr.appendChild(td(m.name,sub.join(' \u00b7 ')));
       tr.appendChild(td(m.program||'—'));
       var sc=el('td'); sc.appendChild(el('span','tag '+mState(m),mState(m))); if(m.from_trial) sc.appendChild(el('span','tag trial','from trial'));
-      if(m.type) sc.appendChild(el('span','tag '+(m.type==='Family'?'fam':'std'),m.type)); if(m.primary) sc.appendChild(el('span','tag std','primary')); tr.appendChild(sc);
+      if(m.type) sc.appendChild(el('span','tag '+(m.tier==='Founder'?'fam':'std'),m.type+(admin()&&m.price!==undefined?' $'+m.price:''))); if(m.primary) sc.appendChild(el('span','tag std','primary'));
+      if(admin()&&m.next_due){ sc.appendChild(el('br')); sc.appendChild(el('small','','next payment '+m.next_due)); } tr.appendChild(sc);
       tr.appendChild(waiverCell(m.waiver==='signed',m.waiver_note,{kind:'member',row:m.row,name:m.name,email:admin()?(m.email||''):undefined,phone:admin()?m.phone:''},m.waiver_link,m.name));
       tr.appendChild(td(m.joined));
       if(admin()){ tr.appendChild(td(m.phone,m.email||'')); tr.appendChild(td(m.emergency||'\u2014')); }
@@ -492,6 +493,14 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       if(m.status==='pending'||(admin()&&m.status!=='approved')) b('Approve','go',function(x){ setStatus('Approved',x,m.name+' approved'); });
       if(m.status==='pending') b('Reject','',function(x){ if(!confirm('Reject '+m.name+'? They will not be able to check in.')) return; setStatus('Rejected',x,m.name+' rejected'); });
       if(admin()){
+        if(true){
+          var ts=el('select','mini'); ts.setAttribute('aria-label','Plan for '+m.name);
+          ['Founder','Standard'].forEach(function(v){ var o=el('option','',v); o.value=v; if(v===(m.tier||'Standard')) o.selected=true; ts.appendChild(o); });
+          ts.addEventListener('change',function(){ var v=ts.value, was=m.tier||'Standard';
+            if(!confirm('Change '+m.name+' to '+v+'? The new price applies from the next bill.')){ ts.value=was; return; }
+            ts.disabled=true; act({op:'member_tier',row:m.row,key:m.key,name:m.name,value:v},null,m.name+': '+v).then(function(ok){ ts.disabled=false; if(ok) load(false); else ts.value=was; }); });
+          box.appendChild(ts);
+        }
         if(m.status==='approved'){
           var sel=el('select','mini'); sel.setAttribute('aria-label','Membership status for '+m.name);
           (D.mstatuses||['Active','Paused','Cancelled']).forEach(function(v){ var o=el('option','',v); o.value=v; if(v===(m.mstatus||'Active')) o.selected=true; sel.appendChild(o); });
@@ -514,11 +523,11 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
 
   /* ----- payments (admin) ----- */
   function money(n){ return '$'+(Math.round(Number(n||0)*100)/100).toFixed(2); }
-  var SET_LABELS={price_primary:['Monthly price, primary member ($)','number'],family_discount_pct:['Family discount for each other member (%)','number'],
-    due_day:['Due day of the month (1\u201328)','number'],grace_days:['Grace days before overdue','number'],
+  var SET_LABELS={price_founder_adult:['Founder Adult ($ per payment)','number'],price_founder_junior:['Founder Junior ($ per payment)','number'],
+    price_standard_adult:['Standard Adult ($ per payment)','number'],price_standard_youth:['Standard Youth ($ per payment)','number'],
+    youth_age:['Junior / Youth price under age','number'],cycle_days:['Days between payments','number'],grace_days:['Grace days before overdue','number'],
     overdue_blocks_checkin:['Overdue blocks check-in','bool'],zelle_to:['Zelle email or phone','text'],zelle_name:['Name on Zelle','text'],
-    contract_months:['Contract length (months)','number'],contract_discount_pct:['Contract discount (%)','number'],
-    contract_enabled:['Members can sign the contract','bool'],billing_start:['First billing month (yyyy-mm)','text']};
+    contract_months:['Contract length (payments)','number'],contract_enabled:['Online contract signing (coming soon)','bool']};
   function renderPaySettings(){
     var g=$('py-set-grid'); g.innerHTML='';
     (D.pay_settings||[]).forEach(function(st){
@@ -543,7 +552,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     var b=$('py-run'); b.disabled=true;
     api({action:'staff_action',pin:pin,op:'billing_run'}).then(function(r){ b.disabled=false;
       if(!r.ok){ toast(why(r)); return; }
-      toast(r.created?r.created+' bills created':(r.note||'No new bills: everyone already has one this month')); if(r.created) load(false);
+      toast(r.created?r.created+' bills created':(r.note||'No bills due today')); if(r.created) load(false);
     }).catch(function(){ b.disabled=false; toast(why({})); });
   });
   function renderPayments(){
@@ -565,7 +574,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       return okF&&(!q||((p.family||'')+' '+(p.phone||'')+' '+(p.label||'')).toLowerCase().indexOf(q)>-1);
     });
     if(F.py==='overdue') rows.sort(function(a,b){return b.days_late-a.days_late});
-    if(!rows.length){ var tr0=el('tr'), c0=el('td','',P.length?'Nothing here.':'No bills yet. They are created on the 1st, or press "Create this month\u2019s bills".'); c0.colSpan=7; tr0.appendChild(c0); body.appendChild(tr0); }
+    if(!rows.length){ var tr0=el('tr'), c0=el('td','',P.length?'Nothing here.':'No bills yet. Each member is billed on their own 30-day date.'); c0.colSpan=7; tr0.appendChild(c0); body.appendChild(tr0); }
     rows.forEach(function(p){
       var tr=el('tr',p.status==='Waived'||p.status==='Void'?'dim':'');
       var ph=String(p.phone||''); tr.appendChild(td(p.family||'\u2014',ph.length===10?'('+ph.slice(0,3)+') '+ph.slice(3,6)+'-'+ph.slice(6):ph));

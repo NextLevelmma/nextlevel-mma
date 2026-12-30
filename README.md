@@ -72,3 +72,11 @@ Members tab, column J `status`: Pending → Approved / Rejected. Forgot PIN: cle
 - **Members** see the amount, Zelle details and a memo on /profile, and tap **I sent it with Zelle** (status *Reported*). The admin gets an email, checks Zelle, and taps **Mark paid** in /staff → Payments (Zelle, Cash, Card or Other) → a receipt is emailed. **Waive** and **Reopen** are there too.
 - **Overdue** = still unpaid 3 days after the due date: red on /profile and in /staff (Overdue filter, sorted by days late). Set *Overdue blocks check-in* to Yes to stop check-in until paid.
 - **6-month contract**: members sign on /profile (typed signature, PDF in Drive → Contracts, row in the Contracts tab) and pay it like a bill. **Off until the coach approves the text** (Members can sign the contract = Yes). The text is `CONTRACT_SECTIONS` in Code.gs; change `CONTRACT_VERSION` when it changes.
+
+## Plans and 30-day billing (v28, replaces the v26 prices)
+- **Run `setup` once after pasting v28.** Current members become **Founders** with billing from **2027-01-01**; old settings (price_primary, family_discount_pct, due_day, billing_start, contract_discount_pct) are removed; unpaid bills made with the old prices are voided.
+- **Plans per person** (Settings, editable in /staff → Payments): Founder Adult $70, Founder Junior $50, Standard Adult $129, Standard Youth $149. Under **16** (youth_age) pays Junior/Youth, from date of birth; at 16 the adult price applies from the next bill. No family discount.
+- **Sign-up**: members choose **Standard** or **Founder** (column `tier`); the admin can change it in /staff → Members (applies from the next bill). Column E shows the plan.
+- **Billing**: every **30 days** (cycle_days) per person from the day they're **approved** (column `start_date`); one bill per person per cycle, created at 6 AM. Payments 1-6 are the **6-month contract**, then **month to month**. Paused/cancelled members aren't billed.
+- The register page shows the four prices as text; update register.html if the prices change.
+- The old "6 months up front at 10% off" contract is switched off; online signing of the 6-month monthly contract comes next.
