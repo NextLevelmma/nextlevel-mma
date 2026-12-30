@@ -2308,7 +2308,7 @@ function profile(req) {
   var billing = { owed: bill.owed, overdue: bill.overdue, open: bill.open, history: bill.history, contract: bill.contract,
                   monthly: charges.total, lines: charges.lines, zelle_to: paySetting('zelle_to'), zelle_name: paySetting('zelle_name'),
                   grace_days: payNum('grace_days', 0, 60),
-                  offer: null, memo: 'NLMMA ' + phone.slice(-4), cycle_days: cycleDays() };
+                  offer: null, memo: 'NLMMA ' + phone.slice(-4), cycle_days: cycleDays(), zelle_qr: paySetting('zelle_qr') };
   return { ok: true, found: true, phone: prettyPhone(phone), billing: billing, members: people.map(function (m) {
     var em = splitEmergency(m.emergency_contact), a = att[nameKey(fullName(m))] || { count: 0, recent: [] }, age = ageOf(m.dob);
     var signed = waiverOk(m, true);
@@ -2592,6 +2592,7 @@ var PAY_SETTINGS = [
   ['overdue_blocks_checkin', 'FALSE', 'TRUE = families with an overdue bill cannot check in. FALSE = only flagged.'],
   ['zelle_to', 'admin@nextlevel-mma.com', 'Zelle email or phone members send payments to.'],
   ['zelle_name', 'Next Level MMA LLC', 'Name members see on Zelle for that account.'],
+  ['zelle_qr', '/zelle-qr.png', 'Zelle QR code image shown on the profile (a file on the website, e.g. /zelle-qr.png). Empty = no QR code. Keep it matching zelle_to / zelle_name.'],
   ['contract_months', '6', 'Contract length in payments; after that the membership is month to month.'],
   ['contract_enabled', 'FALSE', 'Online contract signing (being updated for the 6-month monthly contract; keep FALSE for now).']
 ];
@@ -2838,6 +2839,7 @@ function paymentReport(req) {
     if (!b || b.phone !== phone) return { ok: false, error: 'changed' };
     if (b.status !== 'Due') return { ok: false, error: 'not_due', status: b.status };
     var sh = sheet(PAYMENTS, PAY_HEADERS), ref = clean(req.reference, 80);
+    if (ref.replace(/\s/g, '').length < 4) return { ok: false, error: 'missing_reference' }; // v28: Zelle confirmation number required
     sh.getRange(b._row, PC.status).setValue('Reported');
     sh.getRange(b._row, PC.method).setValue('Zelle');
     sh.getRange(b._row, PC.reference).setValue(ref);
@@ -2994,6 +2996,7 @@ function cleanPaySetting(key, v) {
   if (key === 'contract_months') return /^\d+$/.test(v) && Number(v) <= 24 ? v : null;
   if (key === 'overdue_blocks_checkin' || key === 'contract_enabled') return /^(true|false)$/i.test(v) ? v.toUpperCase() : null;
   if (key === 'zelle_to' || key === 'zelle_name') return v && v.length <= 100 ? clean(v, 100) : null;
+  if (key === 'zelle_qr') return v === '' || /^\/[\w\-\/.]+\.(png|jpe?g|svg|webp)$/i.test(v) || /^https:\/\/[^\s"'<>]+$/i.test(v) ? v : null;
   return null;
 }
 
