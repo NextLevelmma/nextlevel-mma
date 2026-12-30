@@ -157,6 +157,9 @@ td input[type=text]{width:100%;min-width:160px}
 .hidden{display:none!important}
 .hp{position:absolute;left:-9999px}
 footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
+.qrprev{grid-column:1/-1;display:flex;flex-direction:column;gap:.35rem;padding:.75rem;border:1px solid rgba(255,255,255,.15);border-radius:10px}
+.qrprev .qrbox{background:#fff;padding:8px;border-radius:8px;width:200px}
+.qrprev .qrbox svg,.qrprev .qrbox img{display:block;width:100%;height:auto}
 </style>
 </head>
 <body>
@@ -350,6 +353,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
 <footer>Next Level MMA · Staff only · Logs out automatically after 30 minutes without activity.</footer>
 
 <script src="/cms-config.js"></script>
+<script src="/js/zelle-qr.js"></script>
 <script>
 (function(){
   var API=((window.NLMMA_CMS||{}).checkinUrl||'').trim();
@@ -529,7 +533,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     price_standard_adult:['Standard Adult ($ per payment)','number'],price_standard_junior:['Standard Junior ($ per payment)','number'],
     price_supporter_adult:['Supporter Adult ($, empty = not offered yet)','number'],price_supporter_junior:['Supporter Junior ($, empty = not offered yet)','number'],
     youth_age:['Junior price under age','number'],cycle_days:['Days between payments','number'],grace_days:['Grace days before overdue','number'],
-    overdue_blocks_checkin:['Overdue blocks check-in','bool'],zelle_to:['Zelle email or phone','text'],zelle_name:['Name on Zelle','text'],zelle_qr:['Zelle QR image (website file)','text'],
+    overdue_blocks_checkin:['Overdue blocks check-in','bool'],zelle_to:['Zelle email or phone','text'],zelle_name:['Name on Zelle','text'],zelle_qr:['Zelle QR code (auto, empty = none, or image link)','text'],
     contract_months:['Contract length (payments)','number'],contract_enabled:['Online contract signing (coming soon)','bool']};
   function renderPaySettings(){
     var g=$('py-set-grid'); g.innerHTML='';
@@ -539,7 +543,19 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       if(meta[1]==='bool'){ inp=el('select'); ['TRUE','FALSE'].forEach(function(v){ var o=el('option','',v==='TRUE'?'Yes':'No'); o.value=v; if(String(st.value).toUpperCase()===v) o.selected=true; inp.appendChild(o); }); }
       else { inp=el('input'); inp.type=meta[1]==='number'?'number':'text'; if(meta[1]==='number'){ inp.step='any'; inp.min='0'; } inp.value=st.value; }
       inp.dataset.key=st.key; lab.appendChild(inp); lab.appendChild(el('small','',st.note)); g.appendChild(lab);
+      if(st.key==='zelle_qr'){ var pv=el('div','qrprev'); pv.id='py-qr-prev'; g.appendChild(pv); }
     });
+    g.addEventListener('input',qrPreview); qrPreview();
+  }
+  // Live preview of the QR code members will scan; scan it with your bank app before saving.
+  function qrPreview(){
+    var pv=$('py-qr-prev'); if(!pv) return; pv.innerHTML='';
+    function v(k){ var i=$('py-set-grid').querySelector('[data-key="'+k+'"]'); return i?i.value.trim():''; }
+    var mode=v('zelle_qr').toLowerCase(), node=null;
+    if(mode==='auto'&&window.zelleQrSvg){ try{ node=zelleQrSvg(v('zelle_to'),v('zelle_name')); }catch(x){} }
+    else if(/^\/[\w\-\/.]+$/.test(mode)||/^https:\/\//.test(mode)){ node=el('img'); node.src=v('zelle_qr'); node.alt='Zelle QR code'; }
+    pv.appendChild(el('b','',node?'Members will see this QR code:':'No QR code will be shown.'));
+    if(node){ var w=el('div','qrbox'); w.appendChild(node); pv.appendChild(w); pv.appendChild(el('small','','Pays '+v('zelle_name')+' ('+v('zelle_to')+'). Scan it with your bank app to check before saving.')); }
   }
   $('py-set-open').addEventListener('click',function(){ renderPaySettings(); $('py-set').classList.remove('hidden'); $('py-set-open').classList.add('hidden'); });
   $('py-set-close').addEventListener('click',function(){ $('py-set').classList.add('hidden'); $('py-set-open').classList.remove('hidden'); $('py-set-err').classList.add('hidden'); });

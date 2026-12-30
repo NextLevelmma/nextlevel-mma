@@ -83,6 +83,7 @@ details{font-size:.9375rem}summary{cursor:pointer;color:var(--muted);min-height:
 .contract-text{max-height:320px;overflow:auto;background:#111;border:1px solid #2A2A2A;padding:.875rem 1rem;font-size:.875rem;color:var(--muted)}
 .contract-text h3{margin:.75rem 0 .25rem;font-size:.9375rem;color:var(--text)}.contract-text p{margin:0}
 .ok{background:#12261A;border:1px solid #2E6B3F;color:#BFF0CB;padding:.75rem 1rem;font-size:.9375rem}
+div.qr svg{display:block;width:100%;height:auto}
 </style>
 </head>
 <body>
@@ -121,6 +122,7 @@ details{font-size:.9375rem}summary{cursor:pointer;color:var(--muted);min-height:
 <footer>Next Level MMA</footer>
 
 <script src="/cms-config.js"></script>
+<script src="/js/zelle-qr.js"></script>
 <script>
 (function(){
   var API=((window.NLMMA_CMS||{}).checkinUrl||'').trim();
@@ -237,7 +239,10 @@ details{font-size:.9375rem}summary{cursor:pointer;color:var(--muted);min-height:
           lb.appendChild(cb); lb.appendChild(el('span','',(b.family?b.family+' \u00b7 ':'')+b.label+' \u00b7 '+money(b.amount)+(b.overdue?' (overdue)':''))); picks.appendChild(lb); if(due.length===1) lb.classList.add('hidden'); });
         z.appendChild(picks);
         function chosen(){ return due.filter(function(b){ var x=picks.querySelector('input[data-id="'+b.id+'"]'); return x&&x.checked; }); }
-        if(B.zelle_qr&&(/^\/[\w\-\/.]+$/.test(B.zelle_qr)||/^https:\/\//.test(B.zelle_qr))){ var qi=el('img','qr'); qi.src=B.zelle_qr; qi.alt='Zelle QR code for '+B.zelle_name; z.appendChild(qi); z.appendChild(el('div','phone-line','Scan with your bank app, or send to:')); }
+        var qi=null;
+        if(B.zelle_qr==='auto'&&window.zelleQrSvg){ try{ var sv=zelleQrSvg(B.zelle_to,B.zelle_name); if(sv){ qi=el('div','qr'); qi.appendChild(sv); } }catch(x){} }
+        else if(B.zelle_qr&&(/^\/[\w\-\/.]+$/.test(B.zelle_qr)||/^https:\/\//.test(B.zelle_qr))){ qi=el('img','qr'); qi.src=B.zelle_qr; qi.alt='Zelle QR code for '+B.zelle_name; }
+        if(qi){ z.appendChild(qi); z.appendChild(el('div','phone-line','Scan with your bank app, or send to:')); }
         var l1=el('div',''), amt=el('span',''), zb=el('b','',B.zelle_to); l1.appendChild(document.createTextNode('Send ')); l1.appendChild(amt); l1.appendChild(document.createTextNode(' to ')); l1.appendChild(zb); l1.appendChild(copyBtn(B.zelle_to)); z.appendChild(l1);
         z.appendChild(el('div','','Name on Zelle: '+B.zelle_name));
         var l3=el('div',''), memoT=el('span',''), memoB=el('button','copy','Copy'); memoB.type='button'; l3.appendChild(document.createTextNode('Memo: ')); l3.appendChild(memoT); l3.appendChild(memoB); z.appendChild(l3);

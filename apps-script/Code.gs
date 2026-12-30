@@ -2600,9 +2600,9 @@ var PAY_SETTINGS = [
   ['cycle_days', '30', 'Days between payments. Each member pays on their own date, starting the day they are approved.'],
   ['grace_days', '3', 'Days after the due date before an unpaid bill counts as overdue.'],
   ['overdue_blocks_checkin', 'TRUE', 'TRUE = a member whose own bill is overdue cannot check in until it is paid (the rest of the family still can). FALSE = only flagged.'],
-  ['zelle_to', 'admin@nextlevel-mma.com', 'Zelle email or phone members send payments to.'],
-  ['zelle_name', 'Next Level MMA LLC', 'Name members see on Zelle for that account.'],
-  ['zelle_qr', '/zelle-qr.png', 'Zelle QR code image shown on the profile (a file on the website, e.g. /zelle-qr.png). Empty = no QR code. Keep it matching zelle_to / zelle_name.'],
+  ['zelle_to', 'a.alfayadh@alfaxms.com', 'Zelle email or phone members send payments to.'],
+  ['zelle_name', 'ALFA XMS LLC', 'Name on the Zelle account, exactly as Zelle shows it.'],
+  ['zelle_qr', 'auto', 'QR code on the profile. auto = made from the Zelle email/phone and name above (changes when they change). Empty = no QR code. Or a link to an image.'],
   ['contract_months', '6', 'Contract length in payments; after that the membership is month to month.'],
   ['contract_enabled', 'FALSE', 'Online contract signing (being updated for the 6-month monthly contract; keep FALSE for now).']
 ];
@@ -3025,7 +3025,7 @@ function cleanPaySetting(key, v) {
   if (key === 'contract_months') return /^\d+$/.test(v) && Number(v) <= 24 ? v : null;
   if (key === 'overdue_blocks_checkin' || key === 'contract_enabled') return /^(true|false)$/i.test(v) ? v.toUpperCase() : null;
   if (key === 'zelle_to' || key === 'zelle_name') return v && v.length <= 100 ? clean(v, 100) : null;
-  if (key === 'zelle_qr') return v === '' || /^\/[\w\-\/.]+\.(png|jpe?g|svg|webp)$/i.test(v) || /^https:\/\/[^\s"'<>]+$/i.test(v) ? v : null;
+  if (key === 'zelle_qr') return v === '' || v.toLowerCase() === 'auto' ? v.toLowerCase() : /^\/[\w\-\/.]+\.(png|jpe?g|svg|webp)$/i.test(v) || /^https:\/\/[^\s"'<>]+$/i.test(v) ? v : null;
   return null;
 }
 
@@ -3064,6 +3064,10 @@ function setupPlansV28() {
   PAY_SETTINGS.forEach(function (x) { if (!hasSetting(x[0])) st.appendRow([x[0], "'" + x[1], x[2]]); });
   setSettingValue('contract_enabled', 'FALSE');
   setSettingValue('overdue_blocks_checkin', 'TRUE'); // v28: unpaid members are held until they pay (per person)
+  // v28: club's Zelle account (coach confirmed). Only replaces the old placeholder values, never a value staff changed.
+  if (paySetting('zelle_to') === 'admin@nextlevel-mma.com') setSettingValue('zelle_to', 'a.alfayadh@alfaxms.com');
+  if (paySetting('zelle_name') === 'Next Level MMA LLC') setSettingValue('zelle_name', 'ALFA XMS LLC');
+  if (paySetting('zelle_qr') === '/zelle-qr.png') setSettingValue('zelle_qr', 'auto');
   if (_MEMO) delete _MEMO.settings;
 
   var sh = sheet(MEMBERS, MEMBER_HEADERS), last = sh.getLastRow(), phones = {};
