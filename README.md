@@ -78,5 +78,5 @@ Members tab, column J `status`: Pending → Approved / Rejected. Forgot PIN: cle
 - **Plans per person** (Settings, editable in /staff → Payments): Founder Adult $70, Founder Junior $50, Standard Adult $129, Standard Youth $149. Under **16** (youth_age) pays Junior/Youth, from date of birth; at 16 the adult price applies from the next bill. No family discount.
 - **Sign-up**: members choose **Standard** or **Founder** (column `tier`); the admin can change it in /staff → Members (applies from the next bill). Column E shows the plan.
 - **Billing**: every **30 days** (cycle_days) per person from the day they're **approved** (column `start_date`); one bill per person per cycle, created at 6 AM. Payments 1-6 are the **6-month contract**, then **month to month**. Paused/cancelled members aren't billed.
-- The register page shows the four prices as text; update register.html if the prices change.
+- The register page loads the four prices from Settings (action `plans`), so changes in /staff show up at sign-up right away.
 - The old "6 months up front at 10% off" contract is switched off; online signing of the 6-month monthly contract comes next.

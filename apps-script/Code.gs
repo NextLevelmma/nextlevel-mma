@@ -199,6 +199,7 @@ function doPost(e) {
     if (req.action === 'profile_update') return json(profileUpdate(req));
     if (req.action === 'payment_report') return json(paymentReport(req));
     if (req.action === 'contract_text') return json(contractText());
+    if (req.action === 'plans') return json(plansPublic());
     if (req.action === 'contract_sign') return json(contractSign(req));
     if (req.action === 'register') return json(register(req));
     if (req.action === 'rsvp') return json(rsvp(req));
@@ -2676,6 +2677,13 @@ function contractInfo(start, on) {
   return { payment: n, months: months, ends: end, monthToMonth: months === 0 || n > months };
 }
 function billable(m) { return statusOf(m) === 'approved' && mstatusOf(m) === 'Active'; }
+
+/** Public plan prices for the sign-up page (from Settings, so /staff changes show up right away). */
+function plansPublic() {
+  return { ok: true, youth_age: payNum('youth_age', 1, 30), cycle_days: cycleDays(), contract_months: payNum('contract_months', 0, 24),
+           prices: { founder_adult: payNum('price_founder_adult', 0, 100000), founder_junior: payNum('price_founder_junior', 0, 100000),
+                     standard_adult: payNum('price_standard_adult', 0, 100000), standard_youth: payNum('price_standard_youth', 0, 100000) } };
+}
 
 /** Per-person charges on this phone: plan, price, next payment date. */
 function familyCharges(phone) {
