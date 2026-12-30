@@ -486,7 +486,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       tr.appendChild(td(m.name,sub.join(' \u00b7 ')));
       tr.appendChild(td(m.program||'—'));
       var sc=el('td'); sc.appendChild(el('span','tag '+mState(m),mState(m))); if(m.from_trial) sc.appendChild(el('span','tag trial','from trial'));
-      if(m.type) sc.appendChild(el('span','tag '+(m.tier==='Founding'||m.tier==='Supporter'?'fam':'std'),m.type+(admin()&&m.price!==undefined?(m.price===null?' (no price yet)':' $'+m.price):''))); if(m.primary) sc.appendChild(el('span','tag std','primary'));
+      if(m.type) sc.appendChild(el('span','tag '+(m.tier==='Founding'||m.tier==='Supporter'?'fam':'std'),m.type+(admin()&&m.price!==undefined?(m.price===null?' (no price yet)':' $'+m.price+(m.price_tbd?' (Standard for now)':'')):''))); if(m.primary) sc.appendChild(el('span','tag std','primary'));
       if(m.payment_due) sc.appendChild(el('span','tag late','payment due'));
       if(admin()&&m.next_due){ sc.appendChild(el('br')); sc.appendChild(el('small','','next payment '+m.next_due)); } tr.appendChild(sc);
       tr.appendChild(waiverCell(m.waiver==='signed',m.waiver_note,{kind:'member',row:m.row,name:m.name,email:admin()?(m.email||''):undefined,phone:admin()?m.phone:''},m.waiver_link,m.name));
@@ -531,7 +531,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
   function money(n){ return '$'+(Math.round(Number(n||0)*100)/100).toFixed(2); }
   var SET_LABELS={price_founding_member:['Founding Member ($ per payment)','number'],price_founding_junior:['Founding Junior ($ per payment)','number'],
     price_standard_adult:['Standard Adult ($ per payment)','number'],price_standard_junior:['Standard Junior ($ per payment)','number'],
-    price_supporter_adult:['Supporter Adult ($, empty = not offered yet)','number'],price_supporter_junior:['Supporter Junior ($, empty = not offered yet)','number'],
+    price_supporter_adult:['Supporter Adult ($, empty = Standard price for now)','number'],price_supporter_junior:['Supporter Junior ($, empty = Standard price for now)','number'],
     youth_age:['Junior price under age','number'],cycle_days:['Days between payments','number'],grace_days:['Grace days before overdue','number'],
     overdue_blocks_checkin:['Overdue blocks check-in','bool'],zelle_to:['Zelle email or phone','text'],zelle_name:['Name on Zelle','text'],zelle_qr:['Zelle QR code (auto, empty = none, or image link)','text'],
     contract_months:['Contract length (payments)','number'],contract_enabled:['Online contract signing (coming soon)','bool']};

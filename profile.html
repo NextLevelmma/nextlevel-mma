@@ -161,7 +161,7 @@ div.qr svg{display:block;width:100%;height:auto}
       var c=el('article','member'+(m.status!=='Active'||m.approval!=='approved'?' off':''));
       c.appendChild(el('h2','',m.name));
       var t=el('div','tags');
-      t.appendChild(el('span','tag acc',m.type+' \u00b7 '+money(m.price)));
+      t.appendChild(el('span','tag acc',m.type+' \u00b7 '+money(m.price)+(m.price_tbd?' (Standard price until Supporter price is set)':'')));
       t.appendChild(el('span','tag '+(ST[m.status]||''),m.status));
       if(m.primary) t.appendChild(el('span','tag','Primary member'));
       if(m.approval==='pending') t.appendChild(el('span','tag warn','Waiting for approval'));

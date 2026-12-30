@@ -488,7 +488,7 @@ function register(req) {
     newRow = [
       "'" + phone, first, last, clean(req.program, 60) || PROGRAM, '', clean(req.parent, 60), today, true, 'Registered online',
       'Pending', hash, email, emergency, 'Accepted ' + Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd h:mm a'),
-      dob ? "'" + dob : '', 'Active', '', String(req.tier || '').toLowerCase() === 'supporter' && supporterOn() ? 'Supporter' : 'Standard', ''
+      dob ? "'" + dob : '', 'Active', '', String(req.tier || '').toLowerCase() === 'supporter' ? 'Supporter' : 'Standard', ''
     ];
     var fromTrial = false;
     try { fromTrial = markTrialJoined(phone, email); } catch (e) {}
@@ -1254,7 +1254,7 @@ function staff(req) {
               from_trial: String(o.notes || '').indexOf('from trial') > -1,
               waiver: waiverOk(o, true) ? 'signed' : '', waiver_note: /^signed/i.test(String(o.waiver || '')) ? String(o.waiver) : '',
               minor: !!String(o.parent_name || '').trim(),
-              mstatus: mstatusOf(o), type: planOf(o).name, price: planOf(o).price, tier: tierOf(o), primary: isTrue(o.primary),
+              mstatus: mstatusOf(o), type: planOf(o).name, price: planOf(o).price, price_tbd: planOf(o).price_tbd, tier: tierOf(o), primary: isTrue(o.primary),
               start: startOf(o), next_due: billable(o) ? nextDueFor(startOf(o), todayStr()) : '',
               payment_due: !!overAll[normPhone(o.phone) + '|' + nameKey(fullName(o))] };
     var oAge = ageOf(o.dob);
@@ -1583,7 +1583,6 @@ function staffAction(req) {
       MEMBER_HEADERS.forEach(function (h, j) { to2[h] = tv2[j]; });
       if (fullName(to2) !== String(req.name || '') || normPhone(to2.phone) !== String(req.key || '')) return { ok: false, error: 'changed' };
       if (TIERS.indexOf(String(req.value)) < 0) return { ok: false, error: 'bad_value' };
-      if (String(req.value) === 'Supporter' && !supporterOn()) return { ok: false, error: 'supporter_not_priced' };
       if (tierOf(to2) !== String(req.value)) {
         tsh2.getRange(trow2, COL.tier).setValue(String(req.value));
         logChange(auth.role, 'plan', fullName(to2), tierOf(to2) + ' -> ' + req.value + ' (from the next bill)');
@@ -2323,7 +2322,7 @@ function profile(req) {
     var signed = waiverOk(m, true);
     return {
       key: memberKey(m.first_name, m.last_name), name: fullName(m), first: String(m.first_name || ''), last: String(m.last_name || ''),
-      type: planOf(m).name, price: planOf(m).price, start: startOf(m), next_due: billable(m) ? nextDueFor(startOf(m), todayStr()) : '',
+      type: planOf(m).name, price: planOf(m).price, price_tbd: planOf(m).price_tbd, start: startOf(m), next_due: billable(m) ? nextDueFor(startOf(m), todayStr()) : '',
       contract: contractInfo(startOf(m), todayStr()), payment_due: !!overMine[nameKey(fullName(m))],
       payment_hold: payOn('overdue_blocks_checkin') && !!overMine[nameKey(fullName(m))],
       status: mstatusOf(m), approval: statusOf(m), primary: isTrue(m.primary),
@@ -2594,8 +2593,8 @@ var PAY_SETTINGS = [
   ['price_founding_junior', '50', 'Founding Junior (under youth_age), per payment (USD).'],
   ['price_standard_adult', '129', 'Standard Adult, per payment (USD). The default at sign-up.'],
   ['price_standard_junior', '149', 'Standard Junior (under youth_age), per payment (USD).'],
-  ['price_supporter_adult', '', 'Supporter Adult, per payment (USD). Leave empty until decided: Supporter is offered at sign-up only when both Supporter prices are set.'],
-  ['price_supporter_junior', '', 'Supporter Junior (under youth_age), per payment (USD). Leave empty until decided.'],
+  ['price_supporter_adult', '', 'Supporter Adult, per payment (USD). Empty = not decided yet: Supporter members pay the Standard Adult price until it is set.'],
+  ['price_supporter_junior', '', 'Supporter Junior (under youth_age), per payment (USD). Empty = Supporter Juniors pay the Standard Junior price until it is set.'],
   ['youth_age', '16', 'Members younger than this pay the Junior price.'],
   ['cycle_days', '30', 'Days between payments. Each member pays on their own date, starting the day they are approved.'],
   ['grace_days', '3', 'Days after the due date before an unpaid bill counts as overdue.'],
@@ -2679,8 +2678,18 @@ function planOf(m, on) {
            : (young ? 'Standard Junior' : 'Standard Adult');
   var key = { 'Founding Member': 'price_founding_member', 'Founding Junior': 'price_founding_junior', 'Standard Adult': 'price_standard_adult',
               'Standard Junior': 'price_standard_junior', 'Supporter Adult': 'price_supporter_adult', 'Supporter Junior': 'price_supporter_junior' }[name];
-  var raw = paySetting(key);
-  return { tier: tier, name: name, price: raw === '' || isNaN(Number(raw)) ? null : round2(Number(raw)), young: young };
+  var raw = paySetting(key), tbd = false;
+  // v28: Supporter is offered before its price is decided; until then it bills at the Standard price.
+  if (tier === 'Supporter' && raw === '') { raw = paySetting(young ? 'price_standard_junior' : 'price_standard_adult'); tbd = true; }
+  return { tier: tier, name: name, price: raw === '' || isNaN(Number(raw)) ? null : round2(Number(raw)), young: young, price_tbd: tbd };
+}
+/** Run from the editor after an update: refreshes the explanation next to each payment setting (values untouched). */
+function updateSettingNotes() {
+  var st = sheet(SETTINGS, SETTINGS_HEADERS), rows = st.getDataRange().getValues(), n = 0;
+  PAY_SETTINGS.forEach(function (x) {
+    for (var r = 1; r < rows.length; r++) if (String(rows[r][0]).trim() === x[0] && rows[r][2] !== x[2]) { st.getRange(r + 1, 3).setValue(x[2]); n++; }
+  });
+  return n + ' notes updated';
 }
 function cycleDays() { return payNum('cycle_days', 7, 62); }
 function startOf(m) { var t = dobText(m.start_date); return t || ''; }
@@ -2727,7 +2736,7 @@ function overdueAll() {
 /** Public plan prices for the sign-up page (from Settings, so /staff changes show up right away). */
 function plansPublic() {
   return { ok: true, youth_age: payNum('youth_age', 1, 30), cycle_days: cycleDays(), contract_months: payNum('contract_months', 0, 24),
-           supporter: supporterOn(),
+           supporter: true, supporter_priced: supporterOn(),
            prices: { standard_adult: payNum('price_standard_adult', 0, 100000), standard_junior: payNum('price_standard_junior', 0, 100000),
                      supporter_adult: supporterOn() ? payNum('price_supporter_adult', 0, 100000) : null,
                      supporter_junior: supporterOn() ? payNum('price_supporter_junior', 0, 100000) : null } };
