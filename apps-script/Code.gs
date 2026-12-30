@@ -49,9 +49,10 @@
  *   A paper waiver counts too: type "Signed (paper) <date>" in that member's waiver cell.
  *   The waiver text lives in WAIVER_SECTIONS below. If you change it, also change WAIVER_VERSION.
  * v28 (coach's plan schema). Run setup once after pasting. Replaces the v26 prices.
- *   Plans per person: Founder Adult $70, Founder Junior $50, Standard Adult $129, Standard Youth $149 (Settings).
+ *   Member types: Founding (current members; Founding Member $70 / Founding Junior $50), Standard (default; Standard Adult $129 /
+ *   Standard Junior $149), Supporter (Supporter Adult / Supporter Junior, prices TBD: blank = not offered yet). All in Settings.
  *   Under youth_age (16) = Junior/Youth price, set from date of birth; moves to the adult price at 16. No family discount.
- *   Members pick Founder or Standard at sign-up (column tier); the admin can change it in /staff. Column E shows the plan.
+ *   Sign-up offers Standard, and Supporter once its prices are set; Founding is set by the admin (column tier). Column E = plan.
  *   Billing: every cycle_days (30) days per person from the day they are approved (column start_date); the current
  *   founding members start 2027-01-01. Bills are per person; the first contract_months (6) payments are the contract,
  *   then month to month. Paused/cancelled members are not billed. setup voids unpaid bills made with the old prices and
@@ -478,7 +479,7 @@ function register(req) {
     newRow = [
       "'" + phone, first, last, clean(req.program, 60) || PROGRAM, '', clean(req.parent, 60), today, true, 'Registered online',
       'Pending', hash, email, emergency, 'Accepted ' + Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd h:mm a'),
-      dob ? "'" + dob : '', 'Active', '', String(req.tier || '').toLowerCase() === 'founder' ? 'Founder' : 'Standard', ''
+      dob ? "'" + dob : '', 'Active', '', String(req.tier || '').toLowerCase() === 'supporter' && supporterOn() ? 'Supporter' : 'Standard', ''
     ];
     var fromTrial = false;
     try { fromTrial = markTrialJoined(phone, email); } catch (e) {}
@@ -1572,7 +1573,8 @@ function staffAction(req) {
       var tv2 = tsh2.getRange(trow2, 1, 1, MEMBER_HEADERS.length).getValues()[0], to2 = { _row: trow2 };
       MEMBER_HEADERS.forEach(function (h, j) { to2[h] = tv2[j]; });
       if (fullName(to2) !== String(req.name || '') || normPhone(to2.phone) !== String(req.key || '')) return { ok: false, error: 'changed' };
-      if (['Founder', 'Standard'].indexOf(String(req.value)) < 0) return { ok: false, error: 'bad_value' };
+      if (TIERS.indexOf(String(req.value)) < 0) return { ok: false, error: 'bad_value' };
+      if (String(req.value) === 'Supporter' && !supporterOn()) return { ok: false, error: 'supporter_not_priced' };
       if (tierOf(to2) !== String(req.value)) {
         tsh2.getRange(trow2, COL.tier).setValue(String(req.value));
         logChange(auth.role, 'plan', fullName(to2), tierOf(to2) + ' -> ' + req.value + ' (from the next bill)');
@@ -2578,11 +2580,13 @@ var CONTRACT_FOLDER_NAME = 'Contracts';
 var CONTRACT_VERSION = '2026-12-draft1';
 // key, default, note. All editable in /staff -> Payments -> Settings (admin) or the Settings tab.
 var PAY_SETTINGS = [
-  ['price_founder_adult', '70', 'Founder Adult membership, per payment (USD).'],
-  ['price_founder_junior', '50', 'Founder Junior membership (under youth_age), per payment (USD).'],
-  ['price_standard_adult', '129', 'Standard Adult membership, per payment (USD).'],
-  ['price_standard_youth', '149', 'Standard Youth membership (under youth_age), per payment (USD).'],
-  ['youth_age', '16', 'Members younger than this pay the Junior / Youth price.'],
+  ['price_founding_member', '70', 'Founding Member (adult), per payment (USD). Founding is for the founding members; set by the admin.'],
+  ['price_founding_junior', '50', 'Founding Junior (under youth_age), per payment (USD).'],
+  ['price_standard_adult', '129', 'Standard Adult, per payment (USD). The default at sign-up.'],
+  ['price_standard_junior', '149', 'Standard Junior (under youth_age), per payment (USD).'],
+  ['price_supporter_adult', '', 'Supporter Adult, per payment (USD). Leave empty until decided: Supporter is offered at sign-up only when both Supporter prices are set.'],
+  ['price_supporter_junior', '', 'Supporter Junior (under youth_age), per payment (USD). Leave empty until decided.'],
+  ['youth_age', '16', 'Members younger than this pay the Junior price.'],
   ['cycle_days', '30', 'Days between payments. Each member pays on their own date, starting the day they are approved.'],
   ['grace_days', '3', 'Days after the due date before an unpaid bill counts as overdue.'],
   ['overdue_blocks_checkin', 'FALSE', 'TRUE = families with an overdue bill cannot check in. FALSE = only flagged.'],
@@ -2645,15 +2649,27 @@ function ageAt(dob, on) {
   var p = t.split('-').map(Number), d = String(on).split('-').map(Number);
   return d[0] - p[0] - ((d[1] < p[1] || (d[1] === p[1] && d[2] < p[2])) ? 1 : 0);
 }
-function tierOf(m) { return String(m.tier || '').trim().toLowerCase() === 'founder' ? 'Founder' : 'Standard'; }
-/** The member's plan and price on a given day: Founder/Standard + Adult or Junior/Youth (under youth_age). */
+var TIERS = ['Founding', 'Standard', 'Supporter'];
+function tierOf(m) {
+  var t = String(m.tier || '').trim().toLowerCase();
+  if (t === 'founding' || t === 'founder') return 'Founding';
+  if (t === 'supporter') return 'Supporter';
+  return 'Standard';
+}
+/** Supporter is offered only when both Supporter prices are set (pricing still TBD). */
+function supporterOn() { return paySetting('price_supporter_adult') !== '' && paySetting('price_supporter_junior') !== ''; }
+/** The member's plan and price on a given day: tier + Adult/Member or Junior (under youth_age). price null = not set yet. */
 function planOf(m, on) {
   var a = ageAt(m.dob, on || todayStr()), lim = payNum('youth_age', 1, 30);
   var young = a === null ? !!String(m.parent_name || '').trim() : a < lim;
   var tier = tierOf(m);
-  var name = tier === 'Founder' ? (young ? 'Founder Junior' : 'Founder Adult') : (young ? 'Standard Youth' : 'Standard Adult');
-  var key = { 'Founder Adult': 'price_founder_adult', 'Founder Junior': 'price_founder_junior', 'Standard Adult': 'price_standard_adult', 'Standard Youth': 'price_standard_youth' }[name];
-  return { tier: tier, name: name, price: payNum(key, 0, 100000), young: young };
+  var name = tier === 'Founding' ? (young ? 'Founding Junior' : 'Founding Member')
+           : tier === 'Supporter' ? (young ? 'Supporter Junior' : 'Supporter Adult')
+           : (young ? 'Standard Junior' : 'Standard Adult');
+  var key = { 'Founding Member': 'price_founding_member', 'Founding Junior': 'price_founding_junior', 'Standard Adult': 'price_standard_adult',
+              'Standard Junior': 'price_standard_junior', 'Supporter Adult': 'price_supporter_adult', 'Supporter Junior': 'price_supporter_junior' }[name];
+  var raw = paySetting(key);
+  return { tier: tier, name: name, price: raw === '' || isNaN(Number(raw)) ? null : round2(Number(raw)), young: young };
 }
 function cycleDays() { return payNum('cycle_days', 7, 62); }
 function startOf(m) { var t = dobText(m.start_date); return t || ''; }
@@ -2681,8 +2697,10 @@ function billable(m) { return statusOf(m) === 'approved' && mstatusOf(m) === 'Ac
 /** Public plan prices for the sign-up page (from Settings, so /staff changes show up right away). */
 function plansPublic() {
   return { ok: true, youth_age: payNum('youth_age', 1, 30), cycle_days: cycleDays(), contract_months: payNum('contract_months', 0, 24),
-           prices: { founder_adult: payNum('price_founder_adult', 0, 100000), founder_junior: payNum('price_founder_junior', 0, 100000),
-                     standard_adult: payNum('price_standard_adult', 0, 100000), standard_youth: payNum('price_standard_youth', 0, 100000) } };
+           supporter: supporterOn(),
+           prices: { standard_adult: payNum('price_standard_adult', 0, 100000), standard_junior: payNum('price_standard_junior', 0, 100000),
+                     supporter_adult: supporterOn() ? payNum('price_supporter_adult', 0, 100000) : null,
+                     supporter_junior: supporterOn() ? payNum('price_supporter_junior', 0, 100000) : null } };
 }
 
 /** Per-person charges on this phone: plan, price, next payment date. */
@@ -2690,7 +2708,7 @@ function familyCharges(phone) {
   var today = todayStr();
   var lines = findMembers(phone).filter(billable).map(function (m) {
     var pl = planOf(m, today), st = startOf(m), ci = contractInfo(st, today);
-    return { name: fullName(m), plan: pl.name, amount: pl.price, start: st, next_due: nextDueFor(st, today), contract: ci, primary: isTrue(m.primary) };
+    return { name: fullName(m), plan: pl.name, amount: pl.price === null ? 0 : pl.price, start: st, next_due: nextDueFor(st, today), contract: ci, primary: isTrue(m.primary) };
   });
   lines.sort(function (a, b) { return (b.primary ? 1 : 0) - (a.primary ? 1 : 0); });
   var total = round2(lines.reduce(function (s, l) { return s + l.amount; }, 0));
@@ -2754,7 +2772,7 @@ function runBilling() {
   try {
     var bills = payRows(), sh = sheet(PAYMENTS, PAY_HEADERS), cd = cycleDays();
     var mrows = sheet(MEMBERS, MEMBER_HEADERS).getDataRange().getValues();
-    var rows = [], made = [], waiting = 0;
+    var rows = [], made = [], waiting = 0, unpriced = [];
     for (var i = 1; i < mrows.length; i++) {
       var m = {}; MEMBER_HEADERS.forEach(function (h, k) { m[h] = mrows[i][k]; });
       var phone = normPhone(m.phone);
@@ -2764,6 +2782,7 @@ function runBilling() {
       var name = fullName(m);
       if (bills.some(function (b) { return b.phone === phone && b.kind === 'cycle' && b.family === name && b.period === cs && b.status !== 'Void'; })) continue;
       var pl = planOf(m, cs), ci = contractInfo(st, cs);
+      if (pl.price === null) { unpriced.push(name + ' (' + pl.name + ')'); continue; }
       var what = pl.name + (ci && !ci.monthToMonth ? ' \u00b7 contract payment ' + ci.payment + ' of ' + ci.months : ' \u00b7 month to month');
       var id = 'B' + cs.replace(/-/g, '') + '-' + phone.slice(-4) + '-' + Utilities.getUuid().slice(0, 4);
       rows.push([id, new Date(), "'" + phone, name, "'" + cs, 'cycle', what, pl.price, "'" + cs, 'Due', '', '', '', '', '', '', "'" + cs, "'" + addDays(cs, cd - 1)]);
@@ -2771,6 +2790,7 @@ function runBilling() {
     }
     if (rows.length) sh.getRange(sh.getLastRow() + 1, 1, rows.length, PAY_HEADERS.length).setValues(rows);
     if (rows.length) logChange('system', 'bills_created', '', rows.length + ' bills: ' + made.join(', '));
+    if (unpriced.length) logChange('system', 'bills_skipped', '', 'No price set yet for: ' + unpriced.join(', '));
     return { ok: true, created: rows.length, bills: made, note: rows.length ? '' : (waiting ? 'No bills due yet. Founding members start ' + shortDate(FOUNDERS_START) + '.' : 'No bills due today.') };
   } finally {
     lock.releaseLock();
@@ -2966,6 +2986,7 @@ function paySettingsView() {
 /** Validates one payment setting from /staff. Returns the cleaned value or null. */
 function cleanPaySetting(key, v) {
   v = String(v === undefined || v === null ? '' : v).trim();
+  if (/^price_supporter_/.test(key) && v === '') return '';
   if (/^price_/.test(key)) return /^\d+(\.\d{1,2})?$/.test(v) && Number(v) <= 100000 ? v : null;
   if (key === 'youth_age') return /^\d+$/.test(v) && Number(v) >= 1 && Number(v) <= 30 ? v : null;
   if (key === 'cycle_days') return /^\d+$/.test(v) && Number(v) >= 7 && Number(v) <= 62 ? v : null;
@@ -3015,13 +3036,13 @@ function setupPlansV28() {
   var sh = sheet(MEMBERS, MEMBER_HEADERS), last = sh.getLastRow(), phones = {};
   sh.getRange(1, COL.start_date, sh.getMaxRows(), 1).setNumberFormat('@');
   sh.getRange(2, COL.tier, sh.getMaxRows() - 1, 1).setDataValidation(
-    SpreadsheetApp.newDataValidation().requireValueInList(['Founder', 'Standard'], true).setAllowInvalid(false).build());
+    SpreadsheetApp.newDataValidation().requireValueInList(TIERS, true).setAllowInvalid(false).build());
   if (last >= 2) {
     var vals = sh.getRange(2, 1, last - 1, MEMBER_HEADERS.length).getValues();
     vals.forEach(function (v, i) {
       if (!String(v[1] || '').trim()) return;
       var m = {}; MEMBER_HEADERS.forEach(function (h, k) { m[h] = v[k]; });
-      if (!String(m.tier || '').trim()) sh.getRange(i + 2, COL.tier).setValue('Founder');           // current members = founders
+      if (!String(m.tier || '').trim() || String(m.tier).trim() === 'Founder') sh.getRange(i + 2, COL.tier).setValue('Founding'); // current members = founding
       if (statusOf(m) === 'approved' && !startOf(m)) sh.getRange(i + 2, COL.start_date).setValue("'" + FOUNDERS_START);
       phones[normPhone(m.phone)] = true;
     });
