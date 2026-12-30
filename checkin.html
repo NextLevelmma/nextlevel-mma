@@ -212,11 +212,18 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       $('st-text').textContent='Check-in opens '+((list&&list.early)||30)+' minutes before a class and closes when it ends.'+(list&&list.next?' Next class: '+list.next+'.':'');
       show('view-status'); return;
     }
+    if(kind==='overdue'){
+      $('st-eyebrow').textContent='Payment overdue';
+      $('st-title').textContent='Payment needed';
+      $('st-text').textContent='Your membership payment'+(list&&list.owed?' of $'+Number(list.owed).toFixed(2):'')+' is overdue. Pay with Zelle from My profile (nextlevel-mma.com/profile), or see a coach.';
+      reg.href='/profile'; reg.textContent='Open My profile'; reg.classList.remove('hidden');
+      show('view-status'); return;
+    }
     if(kind==='notfound'){
       $('st-eyebrow').textContent='Not registered';
       $('st-title').textContent='Register first';
       $('st-text').textContent='We don’t have phone '+pretty(cur.phone)+' yet. Register once, a coach approves you, then you can check in.';
-      reg.href='/register'; reg.classList.remove('hidden');
+      reg.href='/register'; reg.textContent='Register now'; reg.classList.remove('hidden');
     } else if(kind==='pending'){
       $('st-eyebrow').textContent='Waiting for approval';
       $('st-title').textContent='Almost there';
@@ -267,6 +274,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
   function handleLookup(r){
     if(!r.found) return status('notfound');
     if(r.status==='inactive') return status('inactive');
+    if(r.status==='overdue') return status('overdue',r);
     if(r.needs_pin){ $('setpin-phone').textContent=cur.phone.slice(-4); $('s-pin').value=''; $('s-pin2').value=''; err($('err-setpin')); show('view-setpin'); return; }
     if(r.status==='pending') return status('pending',r.pending);
     if(r.status==='needs_waiver') return status('needs_waiver',r.needs_waiver);
@@ -316,7 +324,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
     api({action:'checkin',rid:rid(),phone:cur.phone,pin:cur.pin,method:'phone+pin',items:sel.map(function(m){var o=optOf(m.cls); return {key:m.key,cls:o.cls,start:o.start}})})
       .then(function(r){
         btn.disabled=false;
-        if(!r.ok){ err($('err-pick'), r.error==='not_approved'?'This member is not approved for check-in yet. Please see a coach.':r.error==='needs_waiver'?'Please sign the waiver first. Go back and tap the sign link.':r.error==='no_class'?'Check-in is closed: no class is open right now.'+(r.next?' Next class: '+r.next+'.':''):pinError(r)); return; }
+        if(!r.ok){ err($('err-pick'), r.error==='not_approved'?'This member is not approved for check-in yet. Please see a coach.':r.error==='overdue'?'Your membership payment is overdue. Pay from My profile, or see a coach.':r.error==='needs_waiver'?'Please sign the waiver first. Go back and tap the sign link.':r.error==='no_class'?'Check-in is closed: no class is open right now.'+(r.next?' Next class: '+r.next+'.':''):pinError(r)); return; }
         success(r.checked);
       }).catch(function(){btn.disabled=false;err($('err-pick'),FAIL)});
   });

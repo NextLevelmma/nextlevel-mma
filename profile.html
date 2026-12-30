@@ -74,6 +74,14 @@ details{font-size:.9375rem}summary{cursor:pointer;color:var(--muted);min-height:
 .edit{display:flex;flex-direction:column;gap:.75rem;border-top:1px solid #262626;padding-top:.875rem}
 .mini{background:transparent;color:var(--text);border:1.5px solid #4A4743;font:inherit;font-weight:600;padding:.625rem 1rem;min-height:44px;cursor:pointer}
 .mini.go{background:var(--accent);color:var(--ink);border-color:var(--accent)}
+.pay{background:var(--surface);border:1px solid var(--line);border-top:4px solid #2E6B3F;padding:1.125rem;display:flex;flex-direction:column;gap:.75rem}
+.pay.due{border-top-color:var(--accent)}.pay.late{border-top-color:#C0392B}
+.pay h2{margin:0;font-family:var(--display);font-weight:400;font-size:1.75rem;line-height:1.1;text-transform:uppercase}
+.amount{font-family:var(--display);font-size:2.75rem;line-height:1;color:var(--accent)}
+.zelle{background:#111;border:1px solid #2A2A2A;padding:.875rem 1rem;font-size:.9375rem;display:flex;flex-direction:column;gap:.375rem}
+.zelle b{font-size:1.0625rem}.copy{background:none;border:1px solid #4A4743;color:var(--text);font:inherit;font-size:.8125rem;padding:.25rem .5rem;margin-left:.5rem;cursor:pointer}
+.contract-text{max-height:320px;overflow:auto;background:#111;border:1px solid #2A2A2A;padding:.875rem 1rem;font-size:.875rem;color:var(--muted)}
+.contract-text h3{margin:.75rem 0 .25rem;font-size:.9375rem;color:var(--text)}.contract-text p{margin:0}
 .ok{background:#12261A;border:1px solid #2E6B3F;color:#BFF0CB;padding:.75rem 1rem;font-size:.9375rem}
 </style>
 </head>
@@ -103,6 +111,7 @@ details{font-size:.9375rem}summary{cursor:pointer;color:var(--muted);min-height:
     <p class="eyebrow">My profile</p>
     <h1 id="p-title">Your family</h1>
     <p class="phone-line" id="p-phone"></p>
+    <div id="p-billing" class="actions"></div>
     <div id="p-list" class="actions"></div>
     <a class="btn secondary" href="/register?add=1">+ Register a family member</a>
     <button type="button" class="link-btn" id="btn-out">Log out</button>
@@ -195,15 +204,103 @@ details{font-size:.9375rem}summary{cursor:pointer;color:var(--muted);min-height:
       list.appendChild(c);
     });
   }
+  function copyBtn(text){ var b=el('button','copy','Copy'); b.type='button'; b.addEventListener('click',function(){ try{ navigator.clipboard.writeText(text); b.textContent='Copied'; setTimeout(function(){b.textContent='Copy'},1500);}catch(x){} }); return b; }
+  function renderBilling(B){
+    var box=$('p-billing'); box.innerHTML='';
+    if(!B) return;
+    var c=el('article','pay'+(B.overdue?' late':(B.owed>0?' due':'')));
+    c.appendChild(el('h2','','Payments'));
+    if(B.owed>0){
+      var t=el('div','tags'); t.appendChild(el('span','tag '+(B.overdue?'bad':'warn'),B.overdue?'Overdue':'Amount due')); c.appendChild(t);
+      c.appendChild(el('div','amount',money(B.owed)));
+      B.open.forEach(function(b){
+        var row=el('div','');
+        row.appendChild(el('div','',b.label+': '+money(b.amount)+(b.status==='Reported'?' \u00b7 waiting for the club to confirm':(b.due_date?' \u00b7 due '+fmtDate(b.due_date):'')+(b.overdue?' ('+b.days_late+' days late)':''))));
+        if(b.description) row.appendChild(el('div','phone-line',b.description));
+        c.appendChild(row);
+      });
+      var due=B.open.filter(function(b){return b.status==='Due'});
+      if(due.length){
+        var total=due.reduce(function(s,b){return s+b.amount},0);
+        var z=el('div','zelle');
+        z.appendChild(el('b','','Pay with Zelle'));
+        var l1=el('div','','Send '+money(total)+' to '); var zb=el('b','',B.zelle_to); l1.appendChild(zb); l1.appendChild(copyBtn(B.zelle_to)); z.appendChild(l1);
+        z.appendChild(el('div','','Name on Zelle: '+B.zelle_name));
+        var memo=B.memo+' '+due.map(function(b){return b.label}).join(', ');
+        var l3=el('div','','Memo: '+memo); l3.appendChild(copyBtn(memo)); z.appendChild(l3);
+        c.appendChild(z);
+        var f=el('form','edit'); f.noValidate=true;
+        f.innerHTML='<div class="field"><label>Zelle confirmation number <small>(optional)</small></label><input type="text" autocomplete="off"></div><div class="error hidden" role="alert"></div><button type="submit" class="btn" style="font-size:1.35rem;min-height:56px">I sent it with Zelle</button>';
+        var ref=f.querySelector('input'), fe=f.querySelector('.error'), sb=f.querySelector('button');
+        f.addEventListener('submit',function(e){ e.preventDefault(); sb.disabled=true;
+          var jobs=due.map(function(b){ return api({action:'payment_report',phone:phone,pin:pin,id:b.id,reference:ref.value.trim()}); });
+          Promise.all(jobs).then(function(rs){ sb.disabled=false; var badr=rs.filter(function(x){return !x.ok&&x.error!=='not_due'})[0];
+            if(badr){ fe.textContent=why(badr); fe.classList.remove('hidden'); if(badr.error==='locked') logout(); return; }
+            load('Thanks! The club will confirm your payment and email a receipt.'); })
+          .catch(function(){ sb.disabled=false; fe.textContent=why({}); fe.classList.remove('hidden'); });
+        });
+        c.appendChild(f);
+      }
+    } else {
+      var t2=el('div','tags'); t2.appendChild(el('span','tag good','All paid')); c.appendChild(t2);
+      if(B.contract&&B.contract.status==='Paid') c.appendChild(el('div','','Your '+B.contract.label.replace(/^Contract /,'contract (')+') is paid.'));
+    }
+    if(B.monthly>0){
+      c.appendChild(el('div','phone-line','Monthly: '+money(B.monthly)+' ('+B.lines.map(function(l){return l.name.split(' ')[0]+' '+money(l.amount)}).join(', ')+'), due on the '+ordinal(B.due_day)+' of each month.'));
+    }
+    if(B.history.length){
+      var det=el('details'); det.appendChild(el('summary','','Payment history \u25be'));
+      var ul=el('ul','recent'); B.history.forEach(function(b){ var li=el('li'); li.appendChild(el('span','',b.label)); li.appendChild(el('span','',money(b.amount)+' \u00b7 '+(b.status==='Paid'?'Paid '+fmtDate(b.paid_at)+(b.method?' ('+b.method+')':''):b.status))); ul.appendChild(li); });
+      det.appendChild(ul); c.appendChild(det);
+    }
+    box.appendChild(c);
+    if(B.offer) box.appendChild(renderOffer(B.offer));
+  }
+  function renderOffer(o){
+    var c=el('article','pay due');
+    c.appendChild(el('h2','',o.months+'-month plan'));
+    c.appendChild(el('div','','Pay '+o.months+' months up front and save '+o.discount_pct+'%: '));
+    c.appendChild(el('div','amount',money(o.price)));
+    c.appendChild(el('div','phone-line','Instead of '+money(o.full)+' \u00b7 covers '+o.from_label+' to '+o.to_label+' \u00b7 no monthly bills for those months.'));
+    var go=el('button','mini','Review and sign the contract'); go.type='button'; c.appendChild(go);
+    var box=el('div','edit hidden'); c.appendChild(box);
+    go.addEventListener('click',function(){
+      go.disabled=true;
+      api({action:'contract_text'}).then(function(t){ go.classList.add('hidden'); box.classList.remove('hidden');
+        var tx=el('div','contract-text'); tx.appendChild(el('b','',t.title));
+        t.sections.forEach(function(x){ tx.appendChild(el('h3','',x[0])); tx.appendChild(el('p','',x[1])); });
+        tx.appendChild(el('h3','','Details')); tx.appendChild(el('p','',o.months+' months, '+o.from_label+' to '+o.to_label+'. Members: '+o.lines.map(function(l){return l.name}).join(', ')+'. Amount due: '+money(o.price)+' ('+o.discount_pct+'% off '+money(o.full)+').'));
+        box.appendChild(tx);
+        var f=el('form','actions'); f.noValidate=true;
+        f.innerHTML='<label class="check" style="align-items:flex-start"><input type="checkbox" style="margin-top:.15rem;flex:none"> <span>I have read and agree to this contract (parent/guardian for members under 18).</span></label>'+
+          '<div class="field"><label>Type your full name to sign <small>(an adult on this account)</small></label><input type="text" autocomplete="name"></div>'+
+          '<p class="phone-line">'+t.consent.replace(/</g,'&lt;')+'</p><div class="error hidden" role="alert"></div><button type="submit" class="btn" style="font-size:1.35rem;min-height:56px">Sign contract</button>';
+        var cb=f.querySelector('input[type=checkbox]'), nm=f.querySelector('input[type=text]'), fe=f.querySelector('.error'), sb=f.querySelector('button');
+        f.addEventListener('submit',function(e){ e.preventDefault();
+          if(!cb.checked){ fe.textContent='Please tick the box to agree.'; fe.classList.remove('hidden'); return; }
+          if(nm.value.trim().length<3){ fe.textContent='Type your full name to sign.'; fe.classList.remove('hidden'); return; }
+          sb.disabled=true;
+          api({action:'contract_sign',phone:phone,pin:pin,signer:nm.value.trim(),agree:true,esign:true,version:t.version,ua:navigator.userAgent}).then(function(x){ sb.disabled=false;
+            if(!x.ok){ fe.textContent=x.error==='signer_not_adult'?'The name must match an adult (18+) registered on this phone number.':x.error==='contract_exists'?'You already have a contract for these months.':x.error==='contract_off'?'The contract is not available right now.':x.error==='old_version'?'The contract was just updated. Reload the page and try again.':why(x); fe.classList.remove('hidden'); return; }
+            load('Contract signed. Pay '+money(x.price)+' with Zelle below; a copy was emailed to you.'); })
+          .catch(function(){ sb.disabled=false; fe.textContent=why({}); fe.classList.remove('hidden'); });
+        });
+        box.appendChild(f);
+      }).catch(function(){ go.disabled=false; });
+    });
+    return c;
+  }
+  function money(n){ return '$'+(Math.round(Number(n||0)*100)/100).toFixed(2); }
+  function ordinal(n){ var s=['th','st','nd','rd'], v=n%100; return n+(s[(v-20)%10]||s[v]||s[0]); }
   function load(okMsg){
     return api({action:'profile',phone:phone,pin:pin}).then(function(r){
       if(!r.ok||!r.found){ logout(); show('err-login',r.ok?'No member is registered with this number.':why(r)); return; }
-      render(r);
-      if(okMsg){ var o=el('div','ok',okMsg); $('p-list').insertBefore(o,$('p-list').firstChild); setTimeout(function(){ o.remove(); },3000); }
+      render(r); renderBilling(r.billing);
+      if(okMsg){ var o=el('div','ok',okMsg); $('p-billing').insertBefore(o,$('p-billing').firstChild); setTimeout(function(){ o.remove(); },5000); }
       $('view-login').classList.add('hidden'); $('view-profile').classList.remove('hidden');
     });
   }
-  function logout(){ pin=''; $('l-pin').value=''; $('view-profile').classList.add('hidden'); $('view-login').classList.remove('hidden'); $('p-list').innerHTML=''; }
+  function logout(){ pin=''; $('l-pin').value=''; $('p-billing').innerHTML=''; $('view-profile').classList.add('hidden'); $('view-login').classList.remove('hidden'); $('p-list').innerHTML=''; }
   $('btn-out').addEventListener('click',function(){ logout(); show('err-login',''); });
   $('l-pin').addEventListener('input',function(){ var v=this.value.replace(/\D/g,'').slice(0,4); if(v!==this.value) this.value=v; });
   try{ var saved=localStorage.getItem('nlmma_member'); if(saved){ var o=JSON.parse(saved); if(o&&o.phone) $('l-phone').value=o.phone; } }catch(x){}

@@ -64,3 +64,11 @@ Members tab, column J `status`: Pending → Approved / Rejected. Forgot PIN: cle
 - **Change log** tab: who changed what and when (staff, members, automatic family changes).
 - **Backups**: every night at 2 AM, a copy of all tabs goes to **NLMMA Backups** next to the Members sheet (30 kept) plus copies of new waiver PDFs. Run one any time from /staff → Tools → **Back up now** (admin, v24) or the sheet menu **Next Level MMA → Back up now**.
 - **Paused members at check-in (v25):** /checkin and /early show "Name: membership paused, can't check in. See a coach to resume." instead of leaving the person out.
+
+## Pricing and payments (v26, Phase 2)
+- **Run `setup` once after pasting v26.** It adds the payment settings to the Settings tab, the **Payments** and **Contracts** tabs, a **Contracts** Drive folder, and a daily 6 AM billing timer.
+- **Settings** (change any time in /staff → Payments → Prices and settings; new bills use the new values): price $70 for the primary member, 20% off each other family member, due on the 1st, 3 grace days, overdue only flagged (not blocking check-in), Zelle to admin@nextlevel-mma.com (Next Level MMA LLC), 6-month contract at 10% off, billing starts Jan 2027.
+- **Bills**: one per family per month, made on the 1st (or press **Create this month's bills**). Paused, cancelled, pending and rejected members aren't billed; months covered by a contract aren't billed monthly.
+- **Members** see the amount, Zelle details and a memo on /profile, and tap **I sent it with Zelle** (status *Reported*). The admin gets an email, checks Zelle, and taps **Mark paid** in /staff → Payments (Zelle, Cash, Card or Other) → a receipt is emailed. **Waive** and **Reopen** are there too.
+- **Overdue** = still unpaid 3 days after the due date: red on /profile and in /staff (Overdue filter, sorted by days late). Set *Overdue blocks check-in* to Yes to stop check-in until paid.
+- **6-month contract**: members sign on /profile (typed signature, PDF in Drive → Contracts, row in the Contracts tab) and pay it like a bill. **Off until the coach approves the text** (Members can sign the contract = Yes). The text is `CONTRACT_SECTIONS` in Code.gs; change `CONTRACT_VERSION` when it changes.

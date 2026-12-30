@@ -193,6 +193,12 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       $('st-text').textContent='Before you can check in, sign the liability waiver for '+joinNames((list||[]).map(function(x){return x.display})).replace(/\.$/,'')+'. It takes about 2 minutes. A parent or guardian signs for anyone under 18.';
       waiverLinks(wv,list); wv.classList.remove('hidden'); show('view-status'); return;
     }
+    if(kind==='overdue'){
+      $('st-eyebrow').textContent='Payment overdue'; $('st-title').textContent='Payment needed';
+      $('st-text').textContent='Your membership payment'+(list&&list.owed?' of $'+Number(list.owed).toFixed(2):'')+' is overdue. Pay with Zelle from My profile, or see a coach.';
+      a.href='/profile'; a.textContent='Open My profile'; a.classList.remove('hidden'); a.onclick=null;
+      show('view-status'); return;
+    }
     if(kind==='notfound'){
       $('st-eyebrow').textContent='Not registered'; $('st-title').textContent='Register first';
       $('st-text').textContent='We don’t have phone '+pretty(cur.phone)+' yet. Register once, a coach approves you, then you can check in.';
@@ -311,6 +317,7 @@ footer{padding:1.25rem;text-align:center;font-size:.8125rem;color:var(--dim)}
       if(!r.found) return status('notfound');
       if(r.needs_pin) return status('needspin');
       if(r.status==='inactive') return status('inactive');
+      if(r.status==='overdue') return status('overdue',r);
       if(r.status==='pending') return status('pending',r.pending);
       if(r.status==='needs_waiver') return status('needs_waiver',r.needs_waiver);
       var cw=$('c-waiver'); cw.innerHTML='';
